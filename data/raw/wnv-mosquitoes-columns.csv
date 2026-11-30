@@ -1,0 +1,18 @@
+column,label,description
+week_start,Week Of,
+result,Result,
+block,Block,
+species,Species,
+number_of_mosquitoes,Mosquitoes,
+community_area_name,Community Area,
+trap,Trap,
+trap_type,Trap Type,
+test_date,Tested,
+test_id,Test ID,
+season_year,Year,
+week,Week #,
+community_area_number,Community Area #,
+ward,Ward,"Current ward (City Council district), not necessarily the ward at the time of the test."
+zip_code,ZIP,"Current ZIP Code, not necessarily the ZIP Code at the time of the test."
+latitude,Longitude,Mislabeled at the source: holds longitude.
+longitude,Latitude,Mislabeled at the source: holds latitude.
