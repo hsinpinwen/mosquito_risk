@@ -1,5 +1,6 @@
 library(dplyr)
 library(readr)
+library(lubridate)
 
 mosquito <- read_csv("data/raw/wnv-mosquitoes.csv")
 
@@ -17,7 +18,7 @@ area_summary <- mosquito %>%
 
 View(area_summary)
 
-write.csv(area_summary, "area_summary.csv", row.names = FALSE)
+write.csv(area_summary, "data/processed/area_summary.csv", row.names = FALSE)
 
 #############################################################################################
 # checking that the data is complete for each community area and year
@@ -36,7 +37,7 @@ yearly_coverage <- mosquito %>%
   arrange(`Community Area`, Year)
 
 View(yearly_coverage)
-write.csv(yearly_coverage, "yearly_coverage.csv", row.names = FALSE)
+write.csv(yearly_coverage, "data/processed/yearly_coverage.csv", row.names = FALSE)
 
 
 
@@ -142,7 +143,7 @@ region_summary <- area_with_regions %>%
 
 View(region_summary)
 
-write.csv(region_summary, "region_summary.csv", row.names = FALSE)
+write.csv(region_summary, "data/processed/region_summary.csv", row.names = FALSE)
 
 #######################################################################3
 # checking latutide and longitudes

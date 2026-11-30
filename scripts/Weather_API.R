@@ -1,5 +1,8 @@
 library(httr2)
 library(dplyr)
+library(tibble)
+library(purrr)
+library(lubridate)
 
 weather_response <- request(
   "https://archive-api.open-meteo.com/v1/archive"
@@ -30,9 +33,6 @@ length(weather_data)
 
 
 #################################################################################
-library(purrr)
-library(tibble)
-library(dplyr)
 
 weather_regional <- map2_dfr(
   weather_data,
@@ -50,7 +50,7 @@ weather_regional <- map2_dfr(
   }
 )
 
-View(weather_regional)
+# View(weather_regional)
 
 
 #########################################################################
@@ -64,12 +64,10 @@ weather_regional %>%
     relative_humidity_2m_mean
   )
 
-view(weather_regional)
+# View(weather_regional)
 
 #########################################################################
 
-library(dplyr)
-library(lubridate)
 
 weather_variation <- weather_regional %>%
   filter(month(time) %in% 6:9) %>%
@@ -118,7 +116,7 @@ weather_weekly <- weather_regional %>%
   ) %>%
   filter(days == 7)
 
-View(weather_weekly)
+# View(weather_weekly)
 
 
 ############################################################################
@@ -167,18 +165,16 @@ weather_regional_full <- map2_dfr(
   }
 )
 
-View(weather_regional_full)
+# View(weather_regional_full)
 
 saveRDS(
   weather_regional_full,
-  "weather_regional_full.rds"
+  "data/processed/weather_regional_full.rds"
 )
 
 ############################################################
 # aggregate to week
 
-library(dplyr)
-library(lubridate)
 
 weather_weekly_full <- weather_regional_full %>%
   mutate(
@@ -198,9 +194,7 @@ weather_weekly_full <- weather_regional_full %>%
   ) %>%
   filter(days == 7)
 
-View(weather_weekly_full)
+# View(weather_weekly_full)
 
-saveRDS(
-  weather_weekly_full,
-  "weather_weekly_full.rds"
-)
+
+saveRDS(weather_weekly_full, "data/processed/weather_weekly_full.rds")
