@@ -14,4 +14,5 @@ source("scripts/merge_data.R")
 # Verify the resulting dataset
 print(dim(merged_full))
 print(range(merged_full$week_start))
-print(colSums(is.na(merged_full)))
+print(colSums(is.na(merged_full))) 
+
