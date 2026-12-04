@@ -250,4 +250,4 @@ mosquito_weekly_full <- mosquito %>%
     .groups = "drop"
   )
 
-View(mosquito_weekly_full)
+# View(mosquito_weekly_full)

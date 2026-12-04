@@ -31,7 +31,7 @@ eda %>%
     median_tests = median(total_tests)
   )
 
-ggplot(eda, aes(x = positive_per_100)) +
+plot1 <- ggplot(eda, aes(x = positive_per_100)) +
   geom_histogram(
     binwidth = 5,
     fill = "steelblue",
@@ -43,6 +43,13 @@ ggplot(eda, aes(x = positive_per_100)) +
     y = "Number of region-weeks"
   ) +
   theme_minimal()
+
+ggsave(
+  "figures/eda/positivity_distribution.png",
+  plot = plot1,
+  width = 8,
+  height = 6
+)
 
 ############################
 
@@ -58,7 +65,7 @@ seasonal <- eda %>%
     .groups = "drop"
   )
 
-ggplot(
+plot2 <- ggplot(
   seasonal,
   aes(x = week_of_year, y = positive_per_100)
 ) +
@@ -71,10 +78,17 @@ ggplot(
   ) +
   theme_minimal()
 
+ggsave(
+  "figures/eda/seasonal_variation.png",
+  plot = plot2,
+  width = 8,
+  height = 6
+)
+
 #############################################
 #does positivity rate vary by temp
 
-ggplot(
+plot3 <-ggplot(
   eda,
   aes(x = avg_temp, y = positive_per_100)
 ) +
@@ -97,7 +111,12 @@ ggplot(
   ) +
   theme_minimal()
 
-
+ggsave(
+  "figures/eda/temp_vs_positivity.png",
+  plot = plot3,
+  width = 8,
+  height = 6
+)
 ###################################################3
 
 # does positivity rate vary by the year?
@@ -118,7 +137,7 @@ yearly_positivity <- merged_full %>%
 
 View(yearly_positivity)
 
-ggplot(yearly_positivity,
+plot4 <- ggplot(yearly_positivity,
        aes(x = year, y = positive_per_100)) +
   geom_line(color = "steelblue", linewidth = 1) +
   geom_point(color = "steelblue", size = 2.5) +
@@ -134,6 +153,12 @@ ggplot(yearly_positivity,
     axis.text.x = element_text(angle = 45, hjust = 1)
   )
 
+ggsave(
+  "figures/eda/yearly_positivity.png",
+  plot = plot4,
+  width = 8,
+  height = 6
+)
 
 ### explore why it varies by year
 
@@ -185,7 +210,7 @@ write.csv(
 annual_comparison %>%
   filter(year %in% c(2012, 2016, 2023, 2025))
 
-ggplot(annual_comparison,
+ plot5 <- ggplot(annual_comparison,
        aes(x = avg_temp, y = positive_per_100)) +
   geom_point(color = "steelblue", size = 3) +
   geom_text(
@@ -208,6 +233,13 @@ ggplot(annual_comparison,
   theme_minimal()
 
 
+ggsave(
+  "figures/eda/temp_vs_positivity_annual.png",
+  plot = plot5,
+  width = 8,
+  height = 6
+)
+
 library(dplyr)
 library(tidyr)
 library(ggplot2)
@@ -224,7 +256,8 @@ annual_comparison %>%
     names_to = "weather_variable",
     values_to = "weather_value"
   ) %>%
-  ggplot(aes(x = weather_value, y = positive_per_100)) +
+  
+  plot6 <-ggplot(aes(x = weather_value, y = positive_per_100)) +
   geom_point(aes(color = factor(year)), size = 2.5) +
   geom_text(
     aes(label = year),
@@ -253,7 +286,12 @@ annual_comparison %>%
   theme_minimal() +
   theme(legend.position = "none")
 
-
+ggsave(
+  plot6,
+  file = "figures/eda/weather_vs_positivity_annual.png",
+  width = 8,
+  height = 6
+)
 ############################
 
 ###########
@@ -278,7 +316,7 @@ monthly_positivity <- merged_full %>%
 
 View(monthly_positivity)
 
-ggplot(monthly_positivity,
+plot7 <- ggplot(monthly_positivity,
        aes(x = month, y = positive_per_100)) +
   geom_col(fill = "steelblue") +
   labs(
@@ -288,3 +326,10 @@ ggplot(monthly_positivity,
     y = "Positive mosquito pools per 100 tested"
   ) +
   theme_minimal()
+
+ggsave(
+  "figures/eda/monthly_positivity.png",
+  plot = plot7,
+  width = 8,
+  height = 6
+)

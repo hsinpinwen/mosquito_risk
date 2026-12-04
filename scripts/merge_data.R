@@ -24,7 +24,7 @@ merged_full <- mosquito_overlap %>%
     by = c("region", "week_start")
   )
 
-View(merged_full)
+# View(merged_full)
 
 saveRDS(
   merged_full,
