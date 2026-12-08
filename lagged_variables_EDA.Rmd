@@ -1,0 +1,220 @@
+---
+title: "EDA SM"
+output: word_document
+date: "2026-12-04"
+---
+
+```{r}
+library(tidyverse)
+library(lubridate)
+library(slider)
+library(mgcv)
+library(purrr)
+```
+
+Exploring data
+
+```{r}
+View(merged_full)
+names(merged_full)
+```
+
+
+
+```{r}
+merged <- merged_full
+```
+
+
+# 1. Temperature
+Creating `deg_weeks_l1` - cumulative degree
+* the literature supports 1 week lag
+* the heat accumulated through last week
+
+```{r}
+dw <- weather_weekly_full %>% 
+  mutate(week_start = as.Date(week_start), year = year(week_start)) %>% 
+  arrange(region, week_start) %>% 
+  group_by(region, year) %>% 
+  mutate(deg_weeks = cumsum(pmax(avg_temp - 22, 0)), 
+         deg_weeks_l1 = lag(deg_weeks, 1, default = 0), 
+         deg_weeks_l4 = lag(deg_weeks, 4, default = 0)) %>% ungroup() %>% 
+  select(region, week_start, deg_weeks_l1, deg_weeks_l4)
+
+merged <- merged %>% select(-any_of(c("degree_week", "cumulative_DW", "cumulative_DW_lag1", "deg_weeks_l1", "deg_weeks_l4"))) %>% left_join(dw, by = c("region", "week_start"))
+
+```
+
+
+# 2. Humidity
+`hum_w1_l1`: humidity from the previous week
+
+```{r}
+hum <- weather_weekly_full %>% mutate(week_start = as.Date(week_start)) %>% arrange(region, week_start) %>% group_by(region) %>% mutate(hum_w1_l1 = lag(avg_humidity, 1)) %>% ungroup() %>% select(region, week_start, hum_w1_l1)
+merged <- merged %>% mutate(week_start = as.Date(week_start)) %>% select(-any_of("hum_w1_l1")) %>% left_join(hum, by = c("region", "week_start"))
+
+# check: sum(is.na(merged$hum_w1_l1))
+```
+
+
+
+# 3. Precipitation
+
+* the literature supports a 3-week-window and a 3-week-lag. 
+* *consider adding?: maximum single-day rainfall in the week, which also needs the daily data. Some sources (Soverow et al.) found that at least one day of heavy rainfall in a week was associated with higher incidence in that week and the following two.*
+
+
+```{r}
+# total rain over weeks t-5, t-4, t-3
+prec <- weather_weekly_full %>% mutate(week_start = as.Date(week_start)) %>% arrange(region, week_start) %>% group_by(region) %>% mutate(prec_w3_l3 = lag(total_precip, 3) + lag(total_precip, 4) + lag(total_precip, 5)) %>% ungroup() %>% select(region, week_start, prec_w3_l3)
+
+merged <- merged %>% mutate(week_start = as.Date(week_start)) %>% select(-any_of("prec_w3_l3")) %>% left_join(prec, by = c("region", "week_start"))
+# checking: sum(is.na(merged$prec_w3_l3))
+
+View(merged)
+```
+
+
+Ruiz MO, Chaves LF, Hamer GL, et al. (2010). Local impact of temperature and precipitation on West Nile virus infection in Culex species mosquitoes in northeast Illinois, USA. Parasites & Vectors 3:19. 
+* main evidence for using degree weeks with base 22 degree Celcius
+* evidence for smoothing precipitation as 1-, 3-, and 5-week averages
+* also supports the 3-week precipitation average at lag 3 or 4 and the lag-4 forecasting model
+
+Shand L, Brown WM, Chaves LF, et al. (2016). Predicting West Nile virus infection risk from the synergistic effects of rainfall and temperature. J Med Entomol 53(4):935-944. 
+* found that temperature had a stronger influence than rainfall
+* similar prediction goals
+
+Karki S, Hamer GL, Anderson TK, et al. (2016). Effect of trapping methods, weather, and landscape on estimates of the Culex vector mosquito abundance. Environ Health Insights 10:93-103. Suburban Chicago. 
+* supports lagging weather by weeks, with different lags for different variables
+* also to note: it found that gravid-trap collections were higher with higher temperature in the same week and one week earlier, and with higher precipitation two and four weeks earlier.
+
+Soverow JE, Wellenius GA, Fisman DN, Mittleman MA (2009). Infectious disease in a warming world: how weather influenced West Nile virus in the United States (2001-2005). Environ Health Perspect 117(7):1049-1052. 
+*  humidity timing (higher weekly dew point temperature was associated with higher incidence over the following 3 weeks)
+
+Little E, Campbell SR, Shaman J (2016). Development and validation of a climate-based ensemble prediction model for West Nile virus infection rates in Culex mosquitoes, Suffolk County, New York. Parasites & Vectors, doi:10.1186/s13071-016-1720-1. 
+* general
+
+Kunkel KE, Novak RJ, Lampman RL, Gu W (2006). Modeling the impact of variable climatic factors on the crossover of Culex restuans and Culex pipiens, vectors of West Nile virus in Illinois. Am J Trop Med Hyg 74:168-173. 
+* supports using degree weeks.
+
+
+
+
+
+
+##########
+
+Exploring which variables are the best to use lag- and window- wise.
+
+Benefits of lagging and windowing weather variables:
+- Less noise. Weekly humidity bounces around with individual weather events. Averaging 3 weeks keeps the underlying pattern and drops some of the randomness.
+- Matches how the mosquito biology works. Mosquito growth and virus development take place over multiple weeks, so conditions over a stretch of time plausibly matter more than any single week.
+- Forgives timing uncertainty. You don't know whether the effect is strongest at lag 1, 2, or 3. A window covers all of them at once, so you don't need the exact week right.
+
+1. Cumulative degree-weeks (tune base temperature and lag)
+deg_weeks_l1 is the heat accumulated through last week. Ruiz saw this as best-fit version
+deg_weeks_l4 is the heat accumulated through four weeks ago. Ruiz used this in final model?
+
+```{r}
+dw <- weather_weekly_full %>% 
+  mutate(week_start = as.Date(week_start), year = year(week_start)) %>% 
+  arrange(region, week_start) %>% 
+  group_by(region, year) %>% 
+  mutate(deg_weeks = cumsum(pmax(avg_temp - 22, 0)), 
+         deg_weeks_l1 = lag(deg_weeks, 1, default = 0), 
+         deg_weeks_l4 = lag(deg_weeks, 4, default = 0)) %>% ungroup() %>% 
+  select(region, week_start, deg_weeks_l1, deg_weeks_l4)
+
+merged_full <- merged_full %>% select(-any_of(c("degree_week", "cumulative_DW", "cumulative_DW_lag1", "deg_weeks_l1", "deg_weeks_l4"))) %>% left_join(dw, by = c("region", "week_start"))
+```
+
+
+# 2. avg_humidity --> determine lag and/or window
+
+## KEEPING `hum_w1_l1`
+* need a lag for forecasting (lag >0)
+* `hum_w1_l1` has the lowest binomial deviance (best performing in LOOCV)
+
+```{r}
+# mean humidity over `window` weeks, ending `lag_wk` weeks before the current week
+ma_lag <- function(x, window, lag_wk) lag(slide_dbl(x, mean, .before = window - 1, .complete = TRUE), lag_wk)
+grid <- expand_grid(window = c(1, 3, 5), lag = 0:6) %>% mutate(var = sprintf("hum_w%d_l%d", window, lag))
+add_lags <- function(df) {
+  df <- arrange(df, week_start)
+  for (i in seq_len(nrow(grid))) df[[grid$var[i]]] <- ma_lag(df$avg_humidity, grid$window[i], grid$lag[i])
+  df
+}
+# lags are built within region on the full weekly weather series
+wx <- weather %>% mutate(week_start = as.Date(week_start)) %>% group_by(region) %>% complete(week_start = seq(min(week_start), max(week_start), by = "7 days")) %>% group_split() %>% map_dfr(add_lags)
+mod <- merged_full %>% mutate(week_start = as.Date(week_start)) %>% filter(total_tests > 0) %>% select(region, week_start, total_tests, positive_tests) %>% left_join(select(wx, region, week_start, all_of(grid$var)), by = c("region", "week_start")) %>% mutate(year = year(week_start), woy = epiweek(week_start), region_f = factor(region)) %>% drop_na(all_of(grid$var))
+# baseline: seasonality + region (add temperature here later if you want)
+base <- "cbind(positive_tests, total_tests - positive_tests) ~ s(woy, bs = 'cc', k = 6) + s(region_f, bs = 're')"
+# leave-one-year-out CV: total held-out deviance (lower is better)
+loyo_dev <- function(var = NULL) {
+  f <- as.formula(if (is.null(var)) base else paste0(base, " + s(", var, ", k = 4)"))
+  sum(map_dbl(unique(mod$year), function(y) {
+    tr <- filter(mod, year != y)
+    te <- filter(mod, year == y)
+    m <- gam(f, data = tr, family = binomial, method = "REML", knots = list(woy = c(0, 53)))
+    p <- predict(m, te, type = "response")
+    -2 * sum(dbinom(te$positive_tests, te$total_tests, p, log = TRUE))
+  }))
+}
+base_dev <- loyo_dev()
+# gain > 0 means the humidity lag beats the baseline
+res <- grid %>% mutate(dev = map_dbl(var, loyo_dev), gain = base_dev - dev)
+arrange(res, desc(gain))
+ggplot(res, aes(factor(lag), factor(window), fill = gain)) + geom_tile() + geom_text(aes(label = round(gain, 1))) + scale_fill_gradient2(midpoint = 0) + labs(x = "Lag (weeks)", y = "Window (weeks)")
+
+
+## KEEPING hum_w3_l0
+```
+
+
+# 3. total_precip
+* consider adding?: maximum single-day rainfall in the week, which also needs the daily data. Some sources (Soverow et al.) found that at least one day of heavy rainfall in a week was associated with higher incidence in that week and the following two.
+* the literature supports a 3-week-window and a 3-week-lag- went with this in the end
+
+
+```{r}
+# total (sum, not mean) precipitation over `window` weeks, ending `lag_wk` weeks before the current week
+sum_lag <- function(x, window, lag_wk) lag(slide_dbl(x, sum, .before = window - 1, .complete = TRUE), lag_wk)
+# lag starts at 1 because a forecast can't use this week's rain
+grid <- expand_grid(window = c(1, 3, 5), lag = 1:6) %>% mutate(var = sprintf("prcp_w%d_l%d", window, lag))
+add_lags <- function(df) {
+  df$hum_w1_l1 <- lag(df$avg_humidity, 1)
+  for (i in seq_len(nrow(grid))) df[[grid$var[i]]] <- sum_lag(df$total_precip, grid$window[i], grid$lag[i])
+  df
+}
+# lags are built within region on the full weekly weather table
+wx <- weather_weekly_full %>% mutate(week_start = as.Date(week_start)) %>% arrange(region, week_start) %>% group_split(region) %>% map_dfr(add_lags)
+mod <- merged_full %>% mutate(week_start = as.Date(week_start)) %>% filter(total_tests > 0) %>% select(region, week_start, total_tests, positive_tests) %>% left_join(select(wx, region, week_start, hum_w1_l1, all_of(grid$var)), by = c("region", "week_start")) %>% mutate(year = year(week_start), woy = epiweek(week_start), region_f = factor(region)) %>% drop_na(hum_w1_l1, all_of(grid$var))
+nrow(mod)
+# baseline: season + region + provisional humidity variable
+base <- "cbind(positive_tests, total_tests - positive_tests) ~ s(woy, bs = 'cc', k = 6) + s(region_f, bs = 're') + s(hum_w1_l1, k = 4)"
+years <- sort(unique(mod$year))
+# held-out deviance for each year (lower is better)
+loyo_dev <- function(var = NULL) {
+  f <- as.formula(if (is.null(var)) base else paste0(base, " + s(", var, ", k = 4)"))
+  map_dbl(years, function(y) {
+    tr <- filter(mod, year != y)
+    te <- filter(mod, year == y)
+    m <- gam(f, data = tr, family = binomial, method = "REML", knots = list(woy = c(0, 53)))
+    p <- predict(m, te, type = "response")
+    -2 * sum(dbinom(te$positive_tests, te$total_tests, p, log = TRUE))
+  })
+}
+base_dev <- loyo_dev()
+by_year <- map(grid$var, loyo_dev)
+# gain > 0 means the precipitation version beats the baseline
+res <- grid %>% mutate(dev = map_dbl(by_year, sum), gain = sum(base_dev) - dev, pct = 100 * gain / sum(base_dev), years_improved = map_int(by_year, ~ sum(.x < base_dev)))
+arrange(res, desc(gain))
+ggplot(res, aes(factor(lag), factor(window), fill = gain)) + geom_tile() + geom_text(aes(label = round(gain, 1))) + scale_fill_gradient2(midpoint = 0) + labs(x = "Lag (weeks)", y = "Window (weeks)")
+
+
+### KEEP prcp_w3_l3
+
+```
+
+
+
