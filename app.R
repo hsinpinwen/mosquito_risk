@@ -3,6 +3,7 @@ library(leaflet)
 library(ggplot2)
 library(dplyr)
 library(sf)
+library(plotly)
 
 # Load and prepare chicago_areas
 source("scripts/community_setup.R")
@@ -26,6 +27,16 @@ region_colors <- c(
   "West & Central" = "#7570b3",
   "Southwest" = "#e7298a",
   "South & Southeast" = "#66a61e"
+)
+
+# Labels for historical plot page
+measure_labels <- c(
+  total_tests = "Total tests",
+  positive_tests = "Positive tests",
+  positivity_rate = "Positivity rate",
+  avg_temp = "Average temperature",
+  total_precip = "Total precipitation",
+  avg_humidity = "Average humidity"
 )
 
 ui <- navbarPage(
@@ -82,7 +93,7 @@ ui <- navbarPage(
         ),
         selectInput(
           "history_measure",
-          "Measure to plot",
+          "Historical Variable",
           choices = c(
             "Total tests" = "total_tests",
             "Positive tests" = "positive_tests",
@@ -95,12 +106,14 @@ ui <- navbarPage(
         )
       ),
       mainPanel(
+        h2("Historical Data by Region"),
         p(
-          "Historical values are reported at the region level. ",
-          "Neighborhoods within the same region share the same historical data."
+          "Explore weekly mosquito testing and environmental data over time. ",
+          "Select a neighborhood to view the historical data for its region. ",
+          "Note: Neighborhoods within the same region share the same historical values."
         ),
         h4(textOutput("history_region_label")),
-        plotOutput("history_plot", height = 400),
+        plotlyOutput("history_plot", height = 400),
         h4("Weekly data"),
         tableOutput("history_table")
       )
@@ -210,38 +223,36 @@ server <- function(input, output, session) {
     paste("Region:", selected_history_region())
   })
   
-  output$history_plot <- renderPlot({
+  output$history_plot <- renderPlotly({
     data <- history_filtered()
     req(nrow(data) > 0)
     
     measure <- input$history_measure
-    req(measure %in% names(data))
+    label <- unname(measure_labels[[measure]])
     
-    ggplot(data, aes(
-      x = week_start,
-      y = .data[[measure]]
-    )) +
-      geom_line(color = "#2c7fb8", linewidth = 1) +
-      geom_point(color = "#2c7fb8", size = 1.5) +
-      labs(
-        title = input$history_measure,
-        x = "Week",
-        y = input$history_measure
-      ) +
-      theme_minimal()
-  })
-  
-  output$history_table <- renderTable({
-    history_filtered() |>
-      select(
-        week_start,
-        total_tests,
-        positive_tests,
-        positivity_rate,
-        avg_temp,
-        total_precip,
-        avg_humidity,
-        days
+    # Ensure values are numeric and rows are in date order
+    data <- data |>
+      mutate(value = as.numeric(.data[[measure]])) |>
+      arrange(week_start)
+    
+    plot_ly(
+      data,
+      x = ~week_start,
+      y = ~value,
+      type = "scatter",
+      mode = "lines+markers",
+      text = ~paste0(
+        "Week: ", week_start,
+        "<br>", label, ": ", signif(value, 4)
+      ),
+      hoverinfo = "text",
+      line = list(color = "#2c7fb8", width = 2),
+      marker = list(color = "#2c7fb8", size = 6)
+    ) |>
+      layout(
+        title = paste(label, "—", input$history_year),
+        xaxis = list(title = "Week"),
+        yaxis = list(title = label)
       )
   })
 }
