@@ -255,6 +255,21 @@ server <- function(input, output, session) {
         yaxis = list(title = label)
       )
   })
+  
+  output$history_table <- renderTable({
+    history_filtered() |>
+      select(
+        week_start,
+        total_tests,
+        positive_tests,
+        positivity_rate,
+        avg_temp,
+        total_precip,
+        avg_humidity,
+        days
+      ) |>
+      arrange(week_start)
+  }, striped = TRUE, bordered = TRUE, hover = TRUE)
 }
 
 shinyApp(ui, server)
