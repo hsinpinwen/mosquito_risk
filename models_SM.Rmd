@@ -1,0 +1,150 @@
+---
+title: "models SM"
+output: html_document
+date: "2026-12-08"
+---
+
+```{r}
+library(mgcv)
+library(tidyverse)
+library(lubridate)
+```
+
+Data Cleaning
+
+```{r}
+merged <- merged_full
+
+# Temp
+dw <- weather_weekly_full %>% 
+  mutate(week_start = as.Date(week_start), year = year(week_start)) %>% 
+  arrange(region, week_start) %>% 
+  group_by(region, year) %>% 
+  mutate(deg_weeks = cumsum(pmax(avg_temp - 22, 0)), 
+         deg_weeks_l1 = lag(deg_weeks, 1, default = 0), 
+         deg_weeks_l4 = lag(deg_weeks, 4, default = 0)) %>% ungroup() %>% 
+  select(region, week_start, deg_weeks_l1, deg_weeks_l4)
+
+merged <- merged %>% select(-any_of(c("degree_week", "cumulative_DW", "cumulative_DW_lag1", "deg_weeks_l1", "deg_weeks_l4"))) %>% left_join(dw, by = c("region", "week_start"))
+
+
+# humidity
+hum <- weather_weekly_full %>% mutate(week_start = as.Date(week_start)) %>% arrange(region, week_start) %>% group_by(region) %>% mutate(hum_w1_l1 = lag(avg_humidity, 1)) %>% ungroup() %>% select(region, week_start, hum_w1_l1)
+merged <- merged %>% mutate(week_start = as.Date(week_start)) %>% select(-any_of("hum_w1_l1")) %>% left_join(hum, by = c("region", "week_start"))
+
+
+# precipitaiton
+
+# total rain over weeks t-5, t-4, t-3
+prec <- weather_weekly_full %>% mutate(week_start = as.Date(week_start)) %>% arrange(region, week_start) %>% group_by(region) %>% mutate(prec_w3_l3 = lag(total_precip, 3) + lag(total_precip, 4) + lag(total_precip, 5)) %>% ungroup() %>% select(region, week_start, prec_w3_l3)
+
+merged <- merged %>% mutate(week_start = as.Date(week_start)) %>% select(-any_of("prec_w3_l3")) %>% left_join(prec, by = c("region", "week_start"))
+# checking: sum(is.na(merged$prec_w3_l3))
+
+```
+
+
+Method: random forest regression predicting positivity_rate for each region-week.
+Training and test: trained on 2007 to 2023, tested on 2024 to 2025.
+Metric: weighted mean absolute error, where each region-week counts in proportion to its number of pools.
+Result: region + week of year + hum_w1_l1 + prev_year_pos had the lowest error (0.733, while also increasing sensitivity to 0.492)
+
+```{r}
+library(ranger)
+
+weather_vars <- c("deg_weeks_l1", "deg_weeks_l4", "hum_w1_l1",
+                  "prec_w3_l3", "temp_3wk_mean")
+
+# EDIT: last year's positivity by region (pooled over the whole previous year)
+prev_year_pos <- merged %>%
+  mutate(year = year(week_start)) %>%
+  group_by(region, year) %>%
+  summarise(prev_year_pos = sum(positive_tests) / sum(total_tests), .groups = "drop") %>%
+  mutate(year = year + 1)    # shift forward so each year gets the PREVIOUS year's value
+
+model_data <- merged %>%
+  mutate(
+    year = year(week_start),
+    week_of_year = epiweek(week_start),
+    region = factor(region)
+  ) %>%
+  left_join(prev_year_pos %>% mutate(region = factor(region)),   # EDIT
+            by = c("region", "year")) %>%
+  filter(total_tests > 0,
+         !is.na(prev_year_pos),                                   # EDIT: drops 2007 (no prior year)
+         if_all(all_of(weather_vars), ~ !is.na(.x)))   # same rows for every model
+
+train <- filter(model_data, year <= 2023)
+test  <- filter(model_data, year >= 2024)
+obs   <- 100 * test$positivity_rate
+
+base_terms <- c("region", "week_of_year")
+specs <- list(
+  "Baseline (region + week)" = base_terms,
+  "+ prev_year_pos" = c(base_terms, "prev_year_pos"), 
+  "+ deg_weeks_l1"= c(base_terms, "deg_weeks_l1"),
+  "+ deg_weeks_l4"= c(base_terms, "deg_weeks_l4"),
+  "+ hum_w1_l1" = c(base_terms, "hum_w1_l1"),
+  "+ prec_w3_l3"= c(base_terms, "prec_w3_l3"),
+  "+ temp_3wk_mean"= c(base_terms, "temp_3wk_mean"),
+  "+ all weather"= c(base_terms, weather_vars),
+  "+ hum_w1_l1 + prev_year_pos" = c(base_terms, "hum_w1_l1", "prev_year_pos"),  # EDIT
+  "+ all weather + prev_year_pos" = c(base_terms, weather_vars, "prev_year_pos") # EDIT
+)
+
+results <- bind_rows(lapply(names(specs), function(nm) {
+  set.seed(123)
+  f <- reformulate(specs[[nm]], response = "positivity_rate")
+  m <- ranger(f, data = train, num.trees = 500, min.node.size = 10,
+              case.weights = train$total_tests)
+  pred <- 100 * predict(m, data = test)$predictions
+  data.frame(
+    Model = nm,
+    MAE = mean(abs(pred - obs)),
+    Weighted_MAE = weighted.mean(abs(pred - obs), test$total_tests)
+  )
+}))
+
+results$Change_vs_Baseline <- results$Weighted_MAE - results$Weighted_MAE[1]
+results %>% mutate(across(where(is.numeric), ~ round(.x, 2)))
+```
+
+Accuracy & Specificity/Sensitivity
+
+```{r}
+cutoff <- 15# percent, same as prelim_rf.R "Elevated" definition
+
+check_models <- list(
+  "Baseline (region + week)"        = base_terms,
+  "+ hum_w1_l1"                     = c(base_terms, "hum_w1_l1"),
+  "+ hum_w1_l1 + prev_year_pos"     = c(base_terms, "hum_w1_l1", "prev_year_pos"))
+
+actual_elev <- obs >= cutoff
+
+acc_table <- bind_rows(lapply(names(check_models), function(nm) {
+  set.seed(123)
+  f <- reformulate(check_models[[nm]], response = "positivity_rate")
+  m <- ranger(f, data = train, num.trees = 500, min.node.size = 10,
+              case.weights = train$total_tests)
+  pred_elev <- 100 * predict(m, data = test)$predictions >= cutoff
+  data.frame(
+    Model = nm,
+    Accuracy = mean(pred_elev == actual_elev),
+    Weighted_Accuracy = weighted.mean(pred_elev == actual_elev, test$total_tests),
+    Sensitivity = mean(pred_elev[actual_elev]), # share of Elevated weeks caught
+    Specificity = mean(!pred_elev[!actual_elev])# share of Low weeks correct
+  )
+})) %>%
+  bind_rows(data.frame(
+    Model = "Always guess majority class",
+    Accuracy = max(mean(actual_elev), 1 - mean(actual_elev)),
+    Weighted_Accuracy = NA, Sensitivity = NA, Specificity = NA
+  ))
+
+acc_table %>% mutate(across(where(is.numeric), ~ round(.x, 3)))
+
+```
+
+
+#############
+
