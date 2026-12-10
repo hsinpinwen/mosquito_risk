@@ -4,6 +4,7 @@ library(lubridate)
 
 mosquito <- read_csv("data/raw/wnv-mosquitoes.csv")
 names(mosquito)
+
 # summarizing data by community area, counting the number of tests and positive tests, and the number of weeks observed
 area_summary <- mosquito %>%
   filter(tolower(Result) %in% c("positive", "negative")) %>%
@@ -251,8 +252,7 @@ mosquito_weekly_full <- mosquito %>%
     mean_pool_size= mean(Mosquitoes, na.rm = TRUE),
     max_pool_size= max(Mosquitoes, na.rm = TRUE),
     n_traps= n_distinct(Trap),
-    .groups = "drop"
-  )
+    .groups = "drop")
 
 # View(mosquito_weekly_full)
 
