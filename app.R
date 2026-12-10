@@ -258,6 +258,8 @@ server <- function(input, output, session) {
   
   output$history_table <- renderTable({
     history_filtered() |>
+      arrange(week_start) |>
+      mutate(week_start = format(week_start, "%Y-%m-%d")) |>
       select(
         week_start,
         total_tests,
@@ -267,8 +269,7 @@ server <- function(input, output, session) {
         total_precip,
         avg_humidity,
         days
-      ) |>
-      arrange(week_start)
+      )
   }, striped = TRUE, bordered = TRUE, hover = TRUE)
 }
 
