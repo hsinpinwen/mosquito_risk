@@ -195,3 +195,7 @@ accuracy <- mean(
 )
 
 accuracy
+
+####################################################################
+
+# make logistic regression
