@@ -8,7 +8,7 @@ library(plotly)
 # Load and prepare chicago_areas
 source("scripts/community_setup.R")
 
-# Load historical data using a project-relative path
+# Load historical data using project-relative path
 historical_data <- readRDS("data/processed/merged_full.rds") |>
   mutate(
     week_start = as.Date(week_start),
@@ -48,20 +48,14 @@ ui <- navbarPage(
       sidebarPanel(
         checkboxGroupInput(
           "regions",
-          "Show regions",
+          "Filter by region",
           choices = names(region_colors),
           selected = names(region_colors)
         ),
         selectInput(
           "neighborhood",
           "Zoom to neighborhood",
-          choices = c(
-            "Select a neighborhood..." = "",
-            setNames(
-              sort(unique(chicago_areas$community_area)),
-              sort(unique(chicago_areas$community_area))
-            )
-          ),
+          choices = c("Select a neighborhood..." = ""),
           selected = ""
         )
       ),
@@ -73,8 +67,8 @@ ui <- navbarPage(
   
   tabPanel(
     "Plots",
-    h3("Plots"),
-    p("Plots will go here.")
+    h3("Plots/Interactions?"),
+    p("Plots will go here - explore interaction between variables/predictors")
   ),
   
   tabPanel(
@@ -126,6 +120,33 @@ server <- function(input, output, session) {
     dplyr::filter(chicago_areas, region %in% input$regions)
   })
   
+  # Update neighborhood choices when selected regions change
+  observe({
+    available_neighborhoods <- chicago_areas |>
+      dplyr::filter(region %in% input$regions) |>
+      dplyr::pull(community_area) |>
+      unique() |>
+      sort()
+    
+    current <- isolate(input$neighborhood)
+    
+    selected <- if (!is.null(current) && current %in% available_neighborhoods) {
+      current
+    } else {
+      ""
+    }
+    
+    updateSelectInput(
+      session,
+      "neighborhood",
+      choices = c(
+        "Select a neighborhood..." = "",
+        stats::setNames(available_neighborhoods, available_neighborhoods)
+      ),
+      selected = selected
+    )
+  })
+  
   output$map <- renderLeaflet({
     areas <- shown_areas()
     
@@ -150,7 +171,7 @@ server <- function(input, output, session) {
         title = "Region"
       )
     
-    # Overlay the selected neighborhood with a red outline
+    # Overlay selected neighborhood with red outline
     if (!is.null(input$neighborhood) && input$neighborhood != "") {
       selected_area <- dplyr::filter(
         chicago_areas,
@@ -181,7 +202,7 @@ server <- function(input, output, session) {
     
     bounds <- sf::st_bbox(selected_area)
     
-    # Increase this value for a wider view
+    # Increase padding value for a wider view
     padding <- 1.5
     center_x <- (bounds[["xmin"]] + bounds[["xmax"]]) / 2
     center_y <- (bounds[["ymin"]] + bounds[["ymax"]]) / 2
