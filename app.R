@@ -1,8 +1,24 @@
 library(shiny)
 library(leaflet)
+library(ggplot2)
+library(dplyr)
+library(sf)
 
-# Loads and prepares chicago_areas using your existing setup script
+# Load and prepare chicago_areas
 source("scripts/community_setup.R")
+
+# Load historical data using a project-relative path
+historical_data <- readRDS("data/processed/merged_full.rds") |>
+  mutate(
+    week_start = as.Date(week_start),
+    year = format(week_start, "%Y")
+  )
+
+# Match each neighborhood to its assigned region
+neighborhood_region <- chicago_areas |>
+  st_drop_geometry() |>
+  distinct(community_area, region) |>
+  arrange(community_area)
 
 region_colors <- c(
   "North & Lakeshore" = "#1b9e77",
@@ -48,6 +64,47 @@ ui <- navbarPage(
     "Plots",
     h3("Plots"),
     p("Plots will go here.")
+  ),
+  
+  tabPanel(
+    "Historical Data",
+    sidebarLayout(
+      sidebarPanel(
+        selectInput(
+          "history_neighborhood",
+          "Neighborhood",
+          choices = sort(unique(neighborhood_region$community_area))
+        ),
+        selectInput(
+          "history_year",
+          "Year",
+          choices = sort(unique(historical_data$year), decreasing = TRUE)
+        ),
+        selectInput(
+          "history_measure",
+          "Measure to plot",
+          choices = c(
+            "Total tests" = "total_tests",
+            "Positive tests" = "positive_tests",
+            "Positivity rate" = "positivity_rate",
+            "Average temperature" = "avg_temp",
+            "Total precipitation" = "total_precip",
+            "Average humidity" = "avg_humidity"
+          ),
+          selected = "total_tests"
+        )
+      ),
+      mainPanel(
+        p(
+          "Historical values are reported at the region level. ",
+          "Neighborhoods within the same region share the same historical data."
+        ),
+        h4(textOutput("history_region_label")),
+        plotOutput("history_plot", height = 400),
+        h4("Weekly data"),
+        tableOutput("history_table")
+      )
+    )
   )
 )
 
@@ -100,7 +157,7 @@ server <- function(input, output, session) {
     map
   })
   
-  # Zoom to the selected neighborhood with padding around it
+  # Zoom to the selected neighborhood with some padding
   observeEvent(input$neighborhood, {
     req(input$neighborhood != "")
     
@@ -126,10 +183,67 @@ server <- function(input, output, session) {
         lat2 = center_y + half_height
       )
   })
+  
+  # Find the region for the selected neighborhood
+  selected_history_region <- reactive({
+    req(input$history_neighborhood)
+    
+    neighborhood_region |>
+      filter(community_area == input$history_neighborhood) |>
+      pull(region) |>
+      unique()
+  })
+  
+  # Historical rows for the selected neighborhood's region and year
+  history_filtered <- reactive({
+    selected_region <- selected_history_region()
+    
+    historical_data |>
+      filter(
+        region %in% selected_region,
+        year == input$history_year
+      ) |>
+      arrange(week_start)
+  })
+  
+  output$history_region_label <- renderText({
+    paste("Region:", selected_history_region())
+  })
+  
+  output$history_plot <- renderPlot({
+    data <- history_filtered()
+    req(nrow(data) > 0)
+    
+    measure <- input$history_measure
+    req(measure %in% names(data))
+    
+    ggplot(data, aes(
+      x = week_start,
+      y = .data[[measure]]
+    )) +
+      geom_line(color = "#2c7fb8", linewidth = 1) +
+      geom_point(color = "#2c7fb8", size = 1.5) +
+      labs(
+        title = input$history_measure,
+        x = "Week",
+        y = input$history_measure
+      ) +
+      theme_minimal()
+  })
+  
+  output$history_table <- renderTable({
+    history_filtered() |>
+      select(
+        week_start,
+        total_tests,
+        positive_tests,
+        positivity_rate,
+        avg_temp,
+        total_precip,
+        avg_humidity,
+        days
+      )
+  })
 }
 
 shinyApp(ui, server)
-
-
-
-# testing github push
