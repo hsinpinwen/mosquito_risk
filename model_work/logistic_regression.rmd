@@ -1,0 +1,215 @@
+# Logistic regression models
+Lets define our binary variable, "elevated WNV risk", as 1 if positivity rate per 100 is greater than 0.15, and 0 otherwise. We will use this variable as the response variable in our logistic regression models.
+
+```{r}
+library(dplyr)
+library(lubridate)
+library(ggplot2)
+
+merged_full <- readRDS("data/processed/merged_full.rds")
+
+model_data <- merged_full %>%
+  mutate(
+    elevated = if_else(positivity_rate >= 0.15, 1, 0),
+    year = year(week_start),
+    week_of_year = epiweek(week_start)
+  )
+```
+
+
+```{r}
+
+model_data %>%
+  count(elevated) %>%
+  mutate(percent = 100 * n / sum(n))
+
+model_data %>%
+  filter(year == 2025) %>%
+  count(elevated) %>%
+  mutate(percent = 100 * n / sum(n))
+```
+
+We'll define previous-season positivity as the proportion of mosquito pools testing positive in the same geographic region during the preceding calendar year's surveillance season.
+
+For example, when predicting an observation in Northwest Chicago in 2025, we'll use Northwest Chicago's overall positivity rate from 2024.
+
+```{r}
+previous_season <- model_data %>%
+  group_by(region, year) %>%
+  summarise(
+    season_positive = sum(positive_tests),
+    season_total = sum(total_tests),
+    season_positivity = season_positive / season_total,
+    .groups = "drop"
+  ) %>%
+  arrange(region, year) %>%
+  group_by(region) %>%
+  mutate(
+    prev_season_positivity = lag(season_positivity, 1)
+  ) %>%
+  ungroup() %>%
+  select(region, year, prev_season_positivity)
+
+View(previous_season)
+```
+
+Adding this new predictor to the model data,
+
+```{r}
+model_data <- model_data %>%
+  left_join(
+    previous_season,
+    by = c("region", "year")
+  )
+```
+
+Now lets add lagged weather variables: 
+```{r}
+weather_lagged <- weather_weekly_full %>%
+  arrange(region, week_start) %>%
+  group_by(region) %>%
+  mutate(
+    precip_lag1 = lag(total_precip, 1),
+    precip_lag2 = lag(total_precip, 2),
+    humidity_lag1 = lag(avg_humidity, 1),
+    temp_lag1 = lag(avg_temp, 1)
+  ) %>%
+  ungroup() %>%
+  select(
+    region, week_start,
+    precip_lag1, precip_lag2,
+    humidity_lag1, temp_lag1
+  )
+```
+
+```{r}
+model_data <- model_data %>%
+  left_join(
+    weather_lagged,
+    by = c("region", "week_start")
+  )
+```
+
+# Create train and test data
+
+```{r}
+# Remove observations with missing predictors
+model_data <- model_data %>%
+  filter(
+    !is.na(prev_season_positivity),
+    !is.na(precip_lag1),
+    !is.na(precip_lag2),
+    !is.na(humidity_lag1),
+    !is.na(temp_lag1)
+  ) %>%
+  mutate(region = factor(region))
+
+# Split into training and testing datasets
+train <- model_data %>%
+  filter(year <= 2024)
+
+test <- model_data %>%
+  filter(year == 2025)
+
+```
+
+```{r}
+# Number of observations
+nrow(train)
+nrow(test)
+
+# Years represented
+range(train$year)
+range(test$year)
+
+# Outcome distribution
+table(train$elevated)
+table(test$elevated)
+```
+
+# Baseline logistic regression
+
+```{r}
+logit_base <- glm(
+  elevated ~
+    region +
+    week_of_year +
+    I(week_of_year^2) +
+    precip_lag1 +
+    precip_lag2 +
+    humidity_lag1 +
+    temp_lag1,
+  data = train,
+  family = binomial(link = "logit")
+)
+
+summary(logit_base)
+```
+# adding previous season
+
+```{r}
+logit_previous <- glm(
+  elevated ~
+    region +
+    week_of_year +
+    I(week_of_year^2) +
+    precip_lag1 +
+    precip_lag2 +
+    humidity_lag1 +
+    temp_lag1 +
+    prev_season_positivity,
+  data = train,
+  family = binomial(link = "logit")
+)
+
+summary(logit_previous)
+```
+
+# predict on test data: 2025
+```{r}
+# Predict probability of elevated positivity
+test$predicted_prob <- predict(
+  logit_previous,
+  newdata = test,
+  type = "response"
+)
+
+# Convert probabilities to binary predictions
+test$predicted_class <- ifelse(
+  test$predicted_prob >= 0.5, 1, 0
+)
+
+# View predictions
+test %>%
+  select(
+    region,
+    week_start,
+    positivity_rate,
+    elevated,
+    predicted_prob,
+    predicted_class
+  ) %>%
+  head(15)
+```
+
+```{r}
+cm <- table(
+  Actual = factor(test$elevated, levels = 0:1),
+  Predicted = factor(test$predicted_class, levels = 0:1)
+)
+
+cm
+```
+
+```{r}
+accuracy <- sum(diag(cm)) / sum(cm)
+
+sensitivity <- cm["1", "1"] / sum(cm["1", ])
+
+specificity <- cm["0", "0"] / sum(cm["0", ])
+
+data.frame(
+  Metric = c("Accuracy", "Sensitivity", "Specificity"),
+  Value = c(accuracy, sensitivity, specificity)
+)
+```
