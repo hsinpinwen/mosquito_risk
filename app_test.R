@@ -41,22 +41,26 @@ measure_labels <- c(
   avg_humidity = "Average humidity"
 )
 
+
 ui <- navbarPage(
   title = "Chicago Mosquito Risk by Region",
+  
   theme = bs_theme(
     version = 5,
-    primary   = "#8FB8DE",   
-    secondary = "#4776A8",  
-    danger    = "#315A7D",   
-    warning   = "#D9A441",   
-    info      = "#C46B54",   
-    success   = "#64B5F6"    
+    primary   = "#8FB8DE",
+    secondary = "#4776A8",
+    danger    = "#315A7D",
+    warning   = "#D9A441",
+    info      = "#C46B54",
+    success   = "#64B5F6"
   ),
   
-  header = tags$head(tags$style(HTML("
-    .history-summary .value-box-title { font-size: 0.8rem; }
-    .history-summary .value-box-value { font-size: 1.3rem !important; }
-  "))),
+  header = tags$head(
+    tags$style(HTML("
+      .history-summary .value-box-title { font-size: 0.8rem; }
+      .history-summary .value-box-value { font-size: 1.3rem !important; }
+    "))
+  ),
   
   tabPanel(
     "Map",
@@ -83,8 +87,24 @@ ui <- navbarPage(
   
   tabPanel(
     "Plots",
-    h3("Plots/Interactions?"),
-    p("Plots will go here - explore interaction between variables/predictors")
+    sidebarLayout(
+      sidebarPanel(
+        selectInput(
+          "annual_measure",
+          "Variable",
+          choices = stats::setNames(
+            names(measure_labels),
+            unname(measure_labels)
+          ),
+          selected = "total_tests"
+        )
+      ),
+      mainPanel(
+        h2("Annual Trends"),
+        p("Select a variable to view its annual trend across all regions."),
+        plotOutput("annual_plot", height = 500)
+      )
+    )
   ),
   
   tabPanel(
@@ -120,12 +140,10 @@ ui <- navbarPage(
         p(
           "Explore weekly mosquito testing and environmental data over time. ",
           "Select a neighborhood to view the historical data for its region. ",
-          "Note: Neighborhoods within the same region share the same historical values."
+          "Neighborhoods within the same region share the same historical values."
         ),
-        
-        #added layout columns 
         layout_columns(
-          class = "history-summary", 
+          class = "history-summary",
           fill = FALSE,
           col_widths = c(3, 2, 2, 2, 3),
           value_box("Region", textOutput("vb_region"), theme = "primary"),
@@ -134,7 +152,6 @@ ui <- navbarPage(
           value_box("Avg positivity", textOutput("vb_rate"), theme = "warning"),
           value_box("Avg temperature", textOutput("vb_temp"), theme = "info")
         ),
-        
         h4(textOutput("history_region_label")),
         plotlyOutput("history_plot", height = 400),
         h4("Weekly data"),
@@ -255,6 +272,43 @@ server <- function(input, output, session) {
       filter(community_area == input$history_neighborhood) |>
       pull(region) |>
       unique()
+  })
+  
+  output$annual_plot <- renderPlot({
+    measure <- input$annual_measure
+    req(measure %in% names(historical_data))
+    
+    plot_label <- unname(measure_labels[[measure]])
+    
+    # Use the same yearly aggregation as in the R Markdown plots
+    annual_data <- historical_data |>
+      mutate(
+        plot_year = as.integer(format(as.Date(week_start), "%Y")),
+        plot_value = suppressWarnings(
+          as.numeric(as.character(.data[[measure]]))
+        )
+      ) |>
+      filter(!is.na(plot_year), !is.na(plot_value)) |>
+      group_by(plot_year) |>
+      summarise(
+        value = mean(plot_value, na.rm = TRUE),
+        .groups = "drop"
+      ) |>
+      arrange(plot_year)
+    
+    validate(
+      need(nrow(annual_data) > 0, paste("No data available for", plot_label))
+    )
+    
+    ggplot(annual_data, aes(x = plot_year, y = value)) +
+      geom_line(color = "#2c7fb8", linewidth = 1) +
+      geom_point(color = "#2c7fb8", size = 2) +
+      labs(
+        title = paste(plot_label, "by Year"),
+        x = "Year",
+        y = plot_label
+      ) +
+      theme_minimal()
   })
   
   # Historical rows for the selected neighborhood's region and year
