@@ -80,13 +80,13 @@ ui <- navbarPage(
         )
       ),
       mainPanel(width = 9,
-        leafletOutput("map", height = 700)
+        leafletOutput("map", height = 600)
       )
     )
   ),
   
   tabPanel(
-    "Plots",
+    "Annual Trends",
     sidebarLayout(
       sidebarPanel(width = 3,
         selectInput(
@@ -100,9 +100,9 @@ ui <- navbarPage(
         )
       ),
       mainPanel(width = 9,
-        h2("Annual Trends"),
+        h2("Annual Trends over Time (2007-2025)"),
         p("Select a variable to view its annual trend across all regions."),
-        plotOutput("annual_plot", height = 500)
+        plotlyOutput("annual_plot", height = 500)
       )
     )
   ),
@@ -274,16 +274,15 @@ server <- function(input, output, session) {
       unique()
   })
   
-  output$annual_plot <- renderPlot({
+  output$annual_plot <- renderPlotly({
     measure <- input$annual_measure
     req(measure %in% names(historical_data))
     
-    plot_label <- unname(measure_labels[[measure]])
+    label <- unname(measure_labels[[measure]])
     
-    # Use the same yearly aggregation as in the R Markdown plots
     annual_data <- historical_data |>
       mutate(
-        plot_year = as.integer(format(as.Date(week_start), "%Y")),
+        plot_year = as.integer(format(week_start, "%Y")),
         plot_value = suppressWarnings(
           as.numeric(as.character(.data[[measure]]))
         )
@@ -297,18 +296,28 @@ server <- function(input, output, session) {
       arrange(plot_year)
     
     validate(
-      need(nrow(annual_data) > 0, paste("No data available for", plot_label))
+      need(nrow(annual_data) > 0, paste("No data available for", label))
     )
     
-    ggplot(annual_data, aes(x = plot_year, y = value)) +
-      geom_line(color = "#2c7fb8", linewidth = 1) +
-      geom_point(color = "#2c7fb8", size = 2) +
-      labs(
-        title = paste(plot_label, "by Year"),
-        x = "Year",
-        y = plot_label
-      ) +
-      theme_minimal()
+    plotly::plot_ly(
+      data = annual_data,
+      x = ~plot_year,
+      y = ~value,
+      type = "scatter",
+      mode = "lines+markers",
+      text = ~paste0(
+        "Year: ", plot_year,
+        "<br>", label, ": ", signif(value, 4)
+      ),
+      hoverinfo = "text",
+      line = list(color = "#2c7fb8", width = 2),
+      marker = list(size = 6)
+    ) |>
+      plotly::layout(
+        title = paste(label, "by Year"),
+        xaxis = list(title = "Year"),
+        yaxis = list(title = label)
+      )
   })
   
   # Historical rows for the selected neighborhood's region and year
