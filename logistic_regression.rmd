@@ -1,0 +1,364 @@
+# Logistic regression models
+Lets define our binary variable, "elevated WNV risk", as 1 if positivity rate per 100 is greater than 0.15, and 0 otherwise. We will use this variable as the response variable in our logistic regression models.
+
+```{r}
+library(dplyr)
+library(lubridate)
+library(ggplot2)
+
+merged_full <- readRDS("data/processed/merged_full.rds")
+
+model_data <- merged_full %>%
+  mutate(
+    elevated = if_else(positivity_rate >= 0.15, 1, 0),
+    year = year(week_start),
+    week_of_year = epiweek(week_start)
+  )
+```
+
+
+```{r}
+
+model_data %>%
+  count(elevated) %>%
+  mutate(percent = 100 * n / sum(n))
+
+model_data %>%
+  filter(year == 2025) %>%
+  count(elevated) %>%
+  mutate(percent = 100 * n / sum(n))
+```
+
+
+```{r}
+View(model_data)
+names(model_data)
+```
+
+We'll define previous-season positivity as the proportion of mosquito pools testing positive in the same geographic region during the preceding calendar year's surveillance season.
+
+For example, when predicting an observation in Northwest Chicago in 2025, we'll use Northwest Chicago's overall positivity rate from 2024.
+
+```{r}
+previous_season <- model_data %>%
+  group_by(region, year) %>%
+  summarise(
+    season_positive = sum(positive_tests),
+    season_total = sum(total_tests),
+    season_positivity = season_positive / season_total,
+    .groups = "drop"
+  ) %>%
+  arrange(region, year) %>%
+  group_by(region) %>%
+  mutate(
+    prev_season_positivity = lag(season_positivity, 1)
+  ) %>%
+  ungroup() %>%
+  select(region, year, prev_season_positivity)
+
+#View(previous_season)
+```
+
+Adding this new predictor to the model data,
+
+```{r}
+model_data <- model_data %>%
+  left_join(
+    previous_season,
+    by = c("region", "year")
+  )
+```
+
+Now lets add lagged weather variables: 
+```{r}
+weather_lagged <- weather_weekly_full %>%
+  arrange(region, week_start) %>%
+  group_by(region) %>%
+  mutate(
+    precip_lag1 = lag(total_precip, 1),
+    precip_lag2 = lag(total_precip, 2),
+    humidity_lag1 = lag(avg_humidity, 1),
+    temp_lag1 = lag(avg_temp, 1)
+  ) %>%
+  ungroup() %>%
+  select(
+    region, week_start,
+    precip_lag1, precip_lag2,
+    humidity_lag1, temp_lag1
+  )
+```
+
+```{r}
+model_data <- model_data %>%
+  left_join(
+    weather_lagged,
+    by = c("region", "week_start")
+  )
+```
+
+# Create train and test data
+
+```{r}
+# Remove observations with missing predictors
+model_data <- model_data %>%
+  filter(
+    !is.na(prev_season_positivity),
+    !is.na(precip_lag1),
+    !is.na(precip_lag2),
+    !is.na(humidity_lag1),
+    !is.na(temp_lag1)
+  ) %>%
+  mutate(region = factor(region))
+
+# Split into training and testing datasets
+train <- model_data %>%
+  filter(year <= 2024)
+
+test <- model_data %>%
+  filter(year == 2025)
+
+```
+
+```{r}
+# Number of observations
+nrow(train)
+nrow(test)
+
+# Years represented
+range(train$year)
+range(test$year)
+
+# Outcome distribution
+table(train$elevated)
+table(test$elevated)
+```
+
+# Baseline logistic regression
+
+```{r}
+logit_base <- glm(
+  elevated ~
+    region +
+    week_of_year +
+    I(week_of_year^2) +
+    precip_lag1 +
+    precip_lag2 +
+    humidity_lag1 +
+    temp_lag1,
+  data = train,
+  family = binomial(link = "logit")
+)
+
+summary(logit_base)
+```
+# adding previous season
+
+```{r}
+logit_previous <- glm(
+  elevated ~
+    region +
+    week_of_year +
+    I(week_of_year^2) +
+    precip_lag1 +
+    precip_lag2 +
+    humidity_lag1 +
+    temp_lag1 +
+    prev_season_positivity,
+  data = train,
+  family = binomial(link = "logit")
+)
+
+summary(logit_previous)
+```
+
+# predict on test data: 2025
+```{r}
+# Predict probability of elevated positivity
+test$predicted_prob <- predict(
+  logit_previous,
+  newdata = test,
+  type = "response"
+)
+
+# Convert probabilities to binary predictions
+test$predicted_class <- ifelse(
+  test$predicted_prob >= 0.5, 1, 0
+)
+
+# View predictions
+test %>%
+  select(
+    region,
+    week_start,
+    positivity_rate,
+    elevated,
+    predicted_prob,
+    predicted_class
+  ) %>%
+  head(15)
+```
+
+```{r}
+cm <- table(
+  Actual = factor(test$elevated, levels = 0:1),
+  Predicted = factor(test$predicted_class, levels = 0:1)
+)
+
+cm
+```
+
+```{r}
+accuracy <- sum(diag(cm)) / sum(cm)
+
+sensitivity <- cm["1", "1"] / sum(cm["1", ])
+
+specificity <- cm["0", "0"] / sum(cm["0", ])
+
+data.frame(
+  Metric = c("Accuracy", "Sensitivity", "Specificity"),
+  Value = c(accuracy, sensitivity, specificity)
+)
+```
+
+
+
+########
+
+12/13/26 
+
+Goals: 
+(#1) Testing out logistic regression with elastic net, which may help address mutlicollinearity between some of the predictors. 
+
+(#2) I also want to test out setting the default threshold to 0.4 instead of 0.5, and see if that helps with sensitivity. It seems like false negatives are more costly than false positives. 
+
+
+Exploring:
+- logit with 0.5 cutoff vs logit w 0.4 cutoff vs elastic net with 0.5 cutoff vs elastic net with 0.4 cutoff
+  - **RESULTS**: 
+* better to go with 0.4 cutoff
+* elastic net and logit seem to fare the same, but might be better to go with elastic net since it appears that some variables could be highly correlated with one another (especially the weather variables)
+
+```{r}
+# - output
+  #- table 1: sumarizes 2025 predictions (2025 was an easy year to predict, which is why the accuracy is a lot higher)
+  #- table 2: summarized 2024 and 2025 predictions
+
+# ---- Table 1: 2025 only, four columns ----
+results_2025 <- data.frame(
+  Metric = c("Accuracy", "Sensitivity", "Specificity"),
+  Logit_0.5      = eval_threshold(test$predicted_prob, test$elevated, 0.5)$Value,
+  Logit_0.4      = eval_threshold(test$predicted_prob, test$elevated, 0.4)$Value,
+  ElasticNet_0.5 = eval_threshold(test$prob_enet,      test$elevated, 0.5)$Value,
+  ElasticNet_0.4 = eval_threshold(test$prob_enet,      test$elevated, 0.4)$Value
+)
+results_2025 %>% mutate(across(where(is.numeric), ~ round(.x, 3)))
+
+# ---- Table 2: rolling multi-year validation (train on earlier years, predict each year) ----
+rolling_years <- 2012:2025
+alpha_best <- alphas[best_i]
+
+roll <- bind_rows(lapply(rolling_years, function(y) {
+  tr <- filter(model_data, year < y)
+  te <- filter(model_data, year == y)
+
+  # plain logistic regression
+  m <- glm(elevated ~ region + week_of_year + I(week_of_year^2) +
+             precip_lag1 + precip_lag2 + humidity_lag1 + temp_lag1 +
+             prev_season_positivity,
+           data = tr, family = binomial)
+  p_logit <- as.numeric(predict(m, te, type = "response"))
+
+  # elastic net, lambda chosen by year-grouped CV inside the training years only
+  yrs_tr <- sort(unique(tr$year))
+  set.seed(8777)
+  fo <- setNames(sample(rep(1:min(10, length(yrs_tr)), length.out = length(yrs_tr))), yrs_tr)
+  cvf <- cv.glmnet(make_x(tr), tr$elevated, family = "binomial", alpha = alpha_best,
+                   foldid = fo[as.character(tr$year)], type.measure = "auc")
+  p_enet <- as.numeric(predict(cvf, newx = make_x(te), s = "lambda.min", type = "response"))
+
+  data.frame(year = y, elevated = te$elevated, p_logit = p_logit, p_enet = p_enet)
+}))
+
+# pooled: all predicted region-weeks stacked, metrics computed once
+results_rolling <- data.frame(
+  Metric = c("Accuracy", "Sensitivity", "Specificity"),
+  Logit_0.5      = eval_threshold(roll$p_logit, roll$elevated, 0.5)$Value,
+  Logit_0.4      = eval_threshold(roll$p_logit, roll$elevated, 0.4)$Value,
+  ElasticNet_0.5 = eval_threshold(roll$p_enet,  roll$elevated, 0.5)$Value,
+  ElasticNet_0.4 = eval_threshold(roll$p_enet,  roll$elevated, 0.4)$Value
+)
+results_rolling %>% mutate(across(where(is.numeric), ~ round(.x, 3)))
+
+# per-year sensitivity, to show the spread behind the pooled number
+roll %>%
+  group_by(year) %>%
+  summarise(
+    elevated_weeks = sum(elevated),
+    Logit_0.5      = mean(p_logit[elevated == 1] >= 0.5),
+    Logit_0.4      = mean(p_logit[elevated == 1] >= 0.4),
+    ElasticNet_0.5 = mean(p_enet[elevated == 1]  >= 0.5),
+    ElasticNet_0.4 = mean(p_enet[elevated == 1]  >= 0.4),
+    .groups = "drop"
+  ) %>%
+  mutate(across(where(is.numeric) & !c(year, elevated_weeks), ~ round(.x, 2)))
+
+```
+
+
+
+FINAL SENS, SPEC, AND ACCURACY
+Elastic net, 0.4 cutoff
+* Results: 1% increase in accuracy, much higher sensitivity (0.678 vs 0.742), ~1-2% loss in specificity
+
+```{r}
+cutoff <- 0.4
+alphas_roll <- c(0.25, 0.5, 0.75, 1)
+
+# ---- Column 1: 2025 only (model trained on 2007-2024) ----
+col_2025 <- eval_threshold(test$prob_enet, test$elevated, cutoff)$Value
+
+# ---- Column 2: rolling forecasts, 2012-2025 ----
+# each year is predicted by a model trained on earlier years only;
+# alpha and lambda are both chosen using those training years
+roll <- bind_rows(lapply(2012:2025, function(y) {
+  tr <- filter(model_data, year < y)
+  te <- filter(model_data, year == y)
+  stopifnot(max(tr$year) < min(te$year))   # no test years in training
+
+  yrs <- sort(unique(tr$year))
+  set.seed(8777)
+  fo <- setNames(sample(rep(1:min(10, length(yrs)), length.out = length(yrs))), yrs)
+  foldid_tr <- fo[as.character(tr$year)]
+  x_tr <- make_x(tr)
+
+  cvs <- lapply(alphas_roll, function(a)
+    cv.glmnet(x_tr, tr$elevated, family = "binomial", alpha = a,
+              foldid = foldid_tr, type.measure = "auc"))
+  best <- cvs[[which.max(sapply(cvs, function(z) max(z$cvm)))]]
+
+  data.frame(
+    year = y, elevated = te$elevated,
+    prob = as.numeric(predict(best, newx = make_x(te), s = "lambda.min", type = "response"))
+  )
+}))
+
+col_rolling <- eval_threshold(roll$prob, roll$elevated, cutoff)$Value
+
+# ---- Final table ----
+final_table <- data.frame(
+  Metric = c("Accuracy", "Sensitivity", "Specificity"),
+  `2025 only` = col_2025,
+  `Rolling 2012-2025 (pooled)` = col_rolling,
+  check.names = FALSE
+)
+final_table %>% mutate(across(where(is.numeric), ~ round(.x, 3)))
+
+```
+
+
+
+
+
+
+
+
