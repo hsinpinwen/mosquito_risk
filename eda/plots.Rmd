@@ -1,0 +1,124 @@
+---
+title: "Check Historical Data Plots"
+output: html_document
+---
+
+```{r setup, message=FALSE, warning=FALSE}
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+
+historical_data <- readRDS("../data/processed/merged_full.rds")
+
+# Inspect columns and types
+names(historical_data)
+str(historical_data)
+
+setwd("..")
+getwd()
+```
+
+```{r prepare-data}
+measure_labels <- c(
+  total_tests = "Total tests",
+  positive_tests = "Positive tests",
+  positivity_rate = "Positivity rate",
+  avg_temp = "Average temperature",
+  total_precip = "Total precipitation",
+  avg_humidity = "Average humidity"
+)
+
+variables <- names(measure_labels)
+
+plot_data <- historical_data |>
+  mutate(
+    week_start = as.Date(week_start),
+    year = as.integer(format(week_start, "%Y")),
+    across(
+      all_of(variables),
+      ~ suppressWarnings(as.numeric(as.character(.x)))
+    )
+  ) |>
+  group_by(year) |>
+  summarise(
+    across(
+      all_of(variables),
+      ~ if (all(is.na(.x))) NA_real_ else mean(.x, na.rm = TRUE)
+    ),
+    .groups = "drop"
+  )
+
+plot_data
+```
+
+```{r plot-total-tests}
+ggplot(plot_data, aes(x = year, y = total_tests)) +
+  geom_line() +
+  geom_point() +
+  labs(
+    title = measure_labels[["total_tests"]],
+    x = "Year",
+    y = measure_labels[["total_tests"]]
+  ) +
+  theme_minimal()
+```
+
+```{r plot-positive-tests}
+ggplot(plot_data, aes(x = year, y = positive_tests)) +
+  geom_line() +
+  geom_point() +
+  labs(
+    title = measure_labels[["positive_tests"]],
+    x = "Year",
+    y = measure_labels[["positive_tests"]]
+  ) +
+  theme_minimal()
+```
+
+```{r plot-positivity-rate}
+ggplot(plot_data, aes(x = year, y = positivity_rate)) +
+  geom_line() +
+  geom_point() +
+  labs(
+    title = measure_labels[["positivity_rate"]],
+    x = "Year",
+    y = measure_labels[["positivity_rate"]]
+  ) +
+  theme_minimal()
+```
+
+```{r plot-temperature}
+ggplot(plot_data, aes(x = year, y = avg_temp)) +
+  geom_line() +
+  geom_point() +
+  labs(
+    title = measure_labels[["avg_temp"]],
+    x = "Year",
+    y = measure_labels[["avg_temp"]]
+  ) +
+  theme_minimal()
+```
+
+```{r plot-precipitation}
+ggplot(plot_data, aes(x = year, y = total_precip)) +
+  geom_line() +
+  geom_point() +
+  labs(
+    title = measure_labels[["total_precip"]],
+    x = "Year",
+    y = measure_labels[["total_precip"]]
+  ) +
+  theme_minimal()
+```
+
+```{r plot-humidity}
+ggplot(plot_data, aes(x = year, y = avg_humidity)) +
+  geom_line() +
+  geom_point() +
+  labs(
+    title = measure_labels[["avg_humidity"]],
+    x = "Year",
+    y = measure_labels[["avg_humidity"]]
+  ) +
+  theme_minimal()
+```
