@@ -186,3 +186,16 @@ prediction <- predict_wnv_week(
 )
 
 print(prediction)
+
+# save model and prediction data
+dir.create("model_work/models", recursive = TRUE, showWarnings = FALSE)
+
+saveRDS(
+  list(
+    model = logit_final,
+    previous_season = previous_season,
+    weather_lagged = weather_lagged,
+    region_levels = levels(model_data$region)
+  ),
+  "model_work/models/logit_elevated_15_bundle.rds"
+)

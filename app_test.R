@@ -6,6 +6,7 @@ library(dplyr)
 library(sf)
 library(plotly)
 library(scales)
+library(lubridate)
 
 # Load and prepare chicago_areas
 source("scripts/community_setup.R")
@@ -40,6 +41,13 @@ measure_labels <- c(
   total_precip = "Total precipitation",
   avg_humidity = "Average humidity"
 )
+
+# load ML model
+model_bundle <- readRDS(
+  "model_work/models/logit_elevated_15_bundle.rds"
+)
+
+source("scripts/predict_wnv_week.R")
 
 
 ui <- navbarPage(
@@ -77,7 +85,26 @@ ui <- navbarPage(
           "Zoom to neighborhood",
           choices = c("Select a neighborhood..." = ""),
           selected = ""
-        )
+        ),
+        selectInput(
+          "prediction_region",
+          "Prediction region",
+          choices = names(region_colors),
+          selected = names(region_colors)[1]
+        ),
+        
+        dateInput(
+          "prediction_date",
+          "Prediction date (May–September)",
+          value = as.Date("2025-08-03"),
+          format = "yyyy-mm-dd"
+        ),
+        
+        actionButton("run_prediction", "Run prediction"),
+        
+        br(),
+        br(),
+        textOutput("prediction_result")
       ),
       mainPanel(width = 9,
         leafletOutput("map", height = 600)
@@ -272,6 +299,50 @@ server <- function(input, output, session) {
       filter(community_area == input$history_neighborhood) |>
       pull(region) |>
       unique()
+  })
+  
+  # Prediction logic
+  prediction_result <- eventReactive(input$run_prediction, {
+    req(input$prediction_region, input$prediction_date)
+    
+    selected_date <- as.Date(input$prediction_date)
+    selected_month <- lubridate::month(selected_date)
+    
+    validate(
+      need(
+        selected_month >= 5 && selected_month <= 9,
+        "Choose a date between May and September."
+      )
+    )
+    
+    tryCatch(
+      predict_wnv_week(
+        region_name = input$prediction_region,
+        target_date = selected_date,
+        model_bundle = model_bundle
+      ),
+      error = function(e) {
+        showNotification(
+          conditionMessage(e),
+          type = "error",
+          duration = 8
+        )
+        NULL
+      }
+    )
+  })
+  
+  output$prediction_result <- renderText({
+    result <- prediction_result()
+    req(!is.null(result))
+    
+    paste0(
+      result$region,
+      " | Week starting ", format(result$week_start, "%Y-%m-%d"),
+      " | Probability: ",
+      scales::percent(result$predicted_probability, accuracy = 0.1),
+      " | Class: ", result$predicted_class
+    )
   })
   
   output$annual_plot <- renderPlotly({
