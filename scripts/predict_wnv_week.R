@@ -8,10 +8,16 @@ predict_wnv_week <- function(region_name, target_date, model_bundle) {
     week_start = 7
   )
   
+  # ADDED
+  # Use the latest available year if the target year is beyond the data
+  lookup_year <- min(
+    lubridate::year(target_week),
+    max(model_bundle$previous_season$year)
+  )
   prev_data <- model_bundle$previous_season |>
     dplyr::filter(
       region == region_name,
-      year == lubridate::year(target_week)
+      year == lookup_year
     )
   
   weather_data <- model_bundle$weather_lagged |>
@@ -19,6 +25,15 @@ predict_wnv_week <- function(region_name, target_date, model_bundle) {
       region == region_name,
       week_start == target_week
     )
+  
+  # ADDED 
+  # If no observed weather exists (future week), use typical weather
+  if (nrow(weather_data) != 1) {
+    weather_data <- model_bundle$weather_typical |>
+      dplyr::filter(
+        region == region_name,
+        week_of_year == lubridate::epiweek(target_week))
+  }
   
   if (nrow(prev_data) != 1) {
     stop("Previous-season positivity is unavailable for this region and week.")

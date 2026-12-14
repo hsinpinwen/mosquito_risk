@@ -31,6 +31,19 @@ weather_lagged <- weather_weekly_full %>%
   ) %>%
   ungroup()
 
+# ADDED
+# Typical lagged weather by region and week of year 
+# (to be used for future weeks)
+weather_typical <- weather_lagged %>%
+  mutate(week_of_year = epiweek(week_start)) %>%
+  group_by(region, week_of_year) %>%
+  summarise(
+    precip_lag1 = mean(precip_lag1,   na.rm = TRUE),
+    precip_lag2 = mean(precip_lag2,   na.rm = TRUE),
+    humidity_lag1 = mean(humidity_lag1, na.rm = TRUE),
+    temp_lag1= mean(temp_lag1,     na.rm = TRUE),
+    .groups = "drop"
+  )
 
 # Modeling dataset
 model_data <- merged_full %>%
@@ -195,7 +208,9 @@ saveRDS(
     model = logit_final,
     previous_season = previous_season,
     weather_lagged = weather_lagged,
+    weather_typical = weather_typical, # ADDED
     region_levels = levels(model_data$region)
   ),
   "model_work/models/logit_elevated_15_bundle.rds"
 )
+
