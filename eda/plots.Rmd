@@ -13,9 +13,6 @@ historical_data <- readRDS("../data/processed/merged_full.rds")
 # Inspect columns and types
 names(historical_data)
 str(historical_data)
-
-setwd("..")
-getwd()
 ```
 
 ```{r prepare-data}
