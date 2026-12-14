@@ -43,7 +43,7 @@ measure_labels <- c(
 
 
 ui <- navbarPage(
-  title = "Chicago Mosquito Risk by Region",
+  title = "West Nile Risk in Chicago Neighborhoods",
   
   theme = bs_theme(
     version = 5,
@@ -65,7 +65,7 @@ ui <- navbarPage(
   tabPanel(
     "Map",
     sidebarLayout(
-      sidebarPanel(
+      sidebarPanel(width = 3,
         checkboxGroupInput(
           "regions",
           "Filter by region",
@@ -79,7 +79,7 @@ ui <- navbarPage(
           selected = ""
         )
       ),
-      mainPanel(
+      mainPanel(width = 9,
         leafletOutput("map", height = 700)
       )
     )
@@ -88,7 +88,7 @@ ui <- navbarPage(
   tabPanel(
     "Plots",
     sidebarLayout(
-      sidebarPanel(
+      sidebarPanel(width = 3,
         selectInput(
           "annual_measure",
           "Variable",
@@ -99,7 +99,7 @@ ui <- navbarPage(
           selected = "total_tests"
         )
       ),
-      mainPanel(
+      mainPanel(width = 9,
         h2("Annual Trends"),
         p("Select a variable to view its annual trend across all regions."),
         plotOutput("annual_plot", height = 500)
@@ -110,7 +110,7 @@ ui <- navbarPage(
   tabPanel(
     "Historical Data",
     sidebarLayout(
-      sidebarPanel(
+      sidebarPanel(width = 3,
         selectInput(
           "history_neighborhood",
           "Neighborhood",
@@ -135,7 +135,7 @@ ui <- navbarPage(
           selected = "total_tests"
         )
       ),
-      mainPanel(
+      mainPanel(width = 9,
         h2("Historical Data by Region"),
         p(
           "Explore weekly mosquito testing and environmental data over time. ",
