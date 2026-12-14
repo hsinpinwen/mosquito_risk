@@ -65,49 +65,97 @@ ui <- navbarPage(
   
   header = tags$head(
     tags$style(HTML("
-      .history-summary .value-box-title { font-size: 0.8rem; }
-      .history-summary .value-box-value { font-size: 1.3rem !important; }
+      .history-summary .value-box-title {
+        font-size: 0.8rem;
+      }
+
+      .history-summary .value-box-value {
+        font-size: 1.3rem !important;
+      }
+
+      .sidebar-section {
+        padding: 14px;
+        margin-bottom: 16px;
+        border: 1px solid #d9e0e7;
+        border-radius: 8px;
+        background: #ffffff;
+      }
+
+      .sidebar-section h4 {
+        margin-top: 0;
+        margin-bottom: 14px;
+      }
+
+      .sidebar-section-title {
+  font-size: 1.2rem;
+}
+      .prediction-result {
+        margin-top: 14px;
+        padding: 12px;
+        border-radius: 8px;
+        font-weight: 600;
+      }
+
+      .prediction-low {
+        color: #155724;
+        background: #d4edda;
+        border: 1px solid #c3e6cb;
+      }
+
+      .prediction-elevated {
+        color: #721c24;
+        background: #f8d7da;
+        border: 1px solid #f5c6cb;
+      }
     "))
   ),
   
   tabPanel(
     "Map",
     sidebarLayout(
-      sidebarPanel(width = 3,
-        checkboxGroupInput(
-          "regions",
-          "Filter by region",
-          choices = names(region_colors),
-          selected = names(region_colors)
-        ),
-        selectInput(
-          "neighborhood",
-          "Zoom to neighborhood",
-          choices = c("Select a neighborhood..." = ""),
-          selected = ""
-        ),
-        selectInput(
-          "prediction_region",
-          "Prediction region",
-          choices = names(region_colors),
-          selected = names(region_colors)[1]
+      sidebarPanel(
+        width = 4,
+        
+        div(
+          class = "sidebar-section",
+          h4("Navigation", class = "sidebar-section-title"),
+          checkboxGroupInput(
+            "regions",
+            "Filter by region",
+            choices = names(region_colors),
+            selected = names(region_colors)
+          ),
+          selectInput(
+            "neighborhood",
+            "Zoom to neighborhood",
+            choices = c("Select a neighborhood..." = ""),
+            selected = ""
+          )
         ),
         
-        dateInput(
-          "prediction_date",
-          "Prediction date (May–September)",
-          value = as.Date("2025-08-03"),
-          format = "yyyy-mm-dd"
-        ),
-        
-        actionButton("run_prediction", "Run prediction"),
-        
-        br(),
-        br(),
-        textOutput("prediction_result")
+        div(
+          class = "sidebar-section",
+          h4("Prediction", class = "sidebar-section-title"),
+          selectInput(
+            "prediction_region",
+            "Region",
+            choices = names(region_colors),
+            selected = names(region_colors)[1]
+          ),
+          dateInput(
+            "prediction_date",
+            "Date (May–September)",
+            value = as.Date("2025-08-03"),
+            format = "yyyy-mm-dd"
+          ),
+          actionButton("run_prediction", "Run prediction"),
+          uiOutput("prediction_result")
+        )
       ),
-      mainPanel(width = 9,
-        leafletOutput("map", height = 600)
+      
+      mainPanel(
+        width = 8,
+        leafletOutput("map", height = 700)
       )
     )
   ),
@@ -115,7 +163,8 @@ ui <- navbarPage(
   tabPanel(
     "Annual Trends",
     sidebarLayout(
-      sidebarPanel(width = 3,
+      sidebarPanel(
+        width = 3,
         selectInput(
           "annual_measure",
           "Variable",
@@ -126,8 +175,9 @@ ui <- navbarPage(
           selected = "total_tests"
         )
       ),
-      mainPanel(width = 9,
-        h2("Annual Trends over Time (2007-2025)"),
+      mainPanel(
+        width = 9,
+        h2("Annual Trends over Time (2007–2025)"),
         p("Select a variable to view its annual trend across all regions."),
         plotlyOutput("annual_plot", height = 500)
       )
@@ -137,7 +187,8 @@ ui <- navbarPage(
   tabPanel(
     "Historical Data",
     sidebarLayout(
-      sidebarPanel(width = 3,
+      sidebarPanel(
+        width = 3,
         selectInput(
           "history_neighborhood",
           "Neighborhood",
@@ -162,7 +213,8 @@ ui <- navbarPage(
           selected = "total_tests"
         )
       ),
-      mainPanel(width = 9,
+      mainPanel(
+        width = 9,
         h2("Historical Data by Region"),
         p(
           "Explore weekly mosquito testing and environmental data over time. ",
@@ -332,63 +384,35 @@ server <- function(input, output, session) {
     )
   })
   
-  output$prediction_result <- renderText({
+  output$prediction_result <- renderUI({
     result <- prediction_result()
     req(!is.null(result))
     
-    paste0(
-      result$region,
-      " | Week starting ", format(result$week_start, "%Y-%m-%d"),
-      " | Probability: ",
-      scales::percent(result$predicted_probability, accuracy = 0.1),
-      " | Class: ", result$predicted_class
-    )
-  })
-  
-  output$annual_plot <- renderPlotly({
-    measure <- input$annual_measure
-    req(measure %in% names(historical_data))
+    result_class <- if (result$predicted_class[1] == "Elevated") {
+      "prediction-elevated"
+    } else {
+      "prediction-low"
+    }
     
-    label <- unname(measure_labels[[measure]])
-    
-    annual_data <- historical_data |>
-      mutate(
-        plot_year = as.integer(format(week_start, "%Y")),
-        plot_value = suppressWarnings(
-          as.numeric(as.character(.data[[measure]]))
+    div(
+      class = paste("prediction-result", result_class),
+      p(
+        paste0(
+          "Week of ",
+          format(result$week_start[1], "%Y-%m-%d")
         )
-      ) |>
-      filter(!is.na(plot_year), !is.na(plot_value)) |>
-      group_by(plot_year) |>
-      summarise(
-        value = mean(plot_value, na.rm = TRUE),
-        .groups = "drop"
-      ) |>
-      arrange(plot_year)
-    
-    validate(
-      need(nrow(annual_data) > 0, paste("No data available for", label))
-    )
-    
-    plotly::plot_ly(
-      data = annual_data,
-      x = ~plot_year,
-      y = ~value,
-      type = "scatter",
-      mode = "lines+markers",
-      text = ~paste0(
-        "Year: ", plot_year,
-        "<br>", label, ": ", signif(value, 4)
       ),
-      hoverinfo = "text",
-      line = list(color = "#2c7fb8", width = 2),
-      marker = list(size = 6)
-    ) |>
-      plotly::layout(
-        title = paste(label, "by Year"),
-        xaxis = list(title = "Year"),
-        yaxis = list(title = label)
-      )
+      p(
+        paste0(
+          "Probability: ",
+          scales::percent(
+            result$predicted_probability[1],
+            accuracy = 0.1
+          )
+        )
+      ),
+      p(paste("Class:", result$predicted_class[1]))
+    )
   })
   
   # Historical rows for the selected neighborhood's region and year
@@ -458,6 +482,52 @@ server <- function(input, output, session) {
       layout(
         title = paste(label, "—", input$history_year),
         xaxis = list(title = "Week"),
+        yaxis = list(title = label)
+      )
+  })
+  
+  output$annual_plot <- renderPlotly({
+    measure <- input$annual_measure
+    req(measure %in% names(historical_data))
+    
+    label <- unname(measure_labels[[measure]])
+    
+    annual_data <- historical_data |>
+      mutate(
+        plot_year = as.integer(format(week_start, "%Y")),
+        plot_value = suppressWarnings(
+          as.numeric(as.character(.data[[measure]]))
+        )
+      ) |>
+      filter(!is.na(plot_year), !is.na(plot_value)) |>
+      group_by(plot_year) |>
+      summarise(
+        value = mean(plot_value, na.rm = TRUE),
+        .groups = "drop"
+      ) |>
+      arrange(plot_year)
+    
+    validate(
+      need(nrow(annual_data) > 0, paste("No data available for", label))
+    )
+    
+    plotly::plot_ly(
+      data = annual_data,
+      x = ~plot_year,
+      y = ~value,
+      type = "scatter",
+      mode = "lines+markers",
+      text = ~paste0(
+        "Year: ", plot_year,
+        "<br>", label, ": ", signif(value, 4)
+      ),
+      hoverinfo = "text",
+      line = list(color = "#2c7fb8", width = 2),
+      marker = list(size = 6)
+    ) |>
+      plotly::layout(
+        title = paste(label, "by Year"),
+        xaxis = list(title = "Year"),
         yaxis = list(title = label)
       )
   })
