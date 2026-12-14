@@ -58,6 +58,25 @@ learning component, explain how you evaluated performance.
 What technical challenges arose, how did you address them, and
 what remains incomplete or uncertain?
 
+## 6. Challenges and Limitations
+
+One of the initial challenges was identifying compatible data sources with sufficient geographic and temporal overlap. Although our original objective was to predict human WNV cases, limitations in data availability and level of geographic detail led us to focus on mosquito-pool positivity in Chicago.
+
+Another challenge was determining the appropriate geographic unit for analysis. Community-area-level mosquito surveillance data were sparse, particularly when aggregated by week. To address this, we grouped Chicago community areas into five broader geographic regions, improving the number of observations available for analysis while retaining some geographic variability.
+
+Also, weather measurements were available daily, whereas mosquito surveillance data were organized by surveillance week. We addressed this by aggregating weather measurements into weekly summaries and merging the datasets using standardized geographic and temporal identifiers.
+
+Several limitations remain:
+
+- Mosquito surveillance data are primarily available during warmer months, limiting our ability to characterize year-round WNV activity.
+- Differences in mosquito sampling intensity across regions and over time may influence observed positivity estimates.
+- Aggregating community areas into broader regions may obscure neighborhood-level variation in WNV activity.
+- Weather measurements obtained from representative regional coordinates may not fully capture local environmental conditions.
+- Mosquito-pool positivity does not directly measure individual mosquito infection prevalence or human WNV incidence.
+- Other potentially important predictors, including land use, mosquito control interventions, bird populations, and human behavioral factors, were not available in the dataset.
+
+Future work could incorporate these additional environmental and ecological predictors, and integrate human surveillance data to better characterize the relationship between mosquito infection activity and human disease risk.
+
 ## 7. Contribution and Lessons Learned 
 
 What did each team member contribute, and what would
