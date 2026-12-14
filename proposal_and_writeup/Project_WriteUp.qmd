@@ -53,12 +53,21 @@ Include the deployed product link and clear figures or examples.
 How did you check that the code and product work as intended? For a machine
 learning component, explain how you evaluated performance.
 
+
+We used several approaches to verify the accuracy of our data processing workflow and the functionality of the interactive dashboard.
+
+**Data verification:** 
+
+**Application testing:** The GitHub repository was cloned, and the R Shiny application was run locally to assess its functionality. Interactive features, including geographic selection and checkbox inputs, were tested to determine whether the application responded appropriately to changes in user selections. Feedback was provided on the geographic filtering options, particularly the relationship between regional and neighborhood selections, to improve usability and the consistency of displayed information.
+
+**Reproducibility:** Running the application from a cloned repository provided an initial assessment of whether team members could access and execute the application in their local R environments.
+
+**Model performance:** (To be added later)
+
 ## 6. Challenges and Limitations 
 
 What technical challenges arose, how did you address them, and
 what remains incomplete or uncertain?
-
-## 6. Challenges and Limitations
 
 One of the initial challenges was identifying compatible data sources with sufficient geographic and temporal overlap. Although our original objective was to predict human WNV cases, limitations in data availability and level of geographic detail led us to focus on mosquito-pool positivity in Chicago.
 
