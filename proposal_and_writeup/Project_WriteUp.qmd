@@ -17,6 +17,17 @@ editor: visual
 What question did you investigate? What were your original goals, and
 what did you accomplish? How does your project relate to previous work?
 
+West Nile virus (WNV) is a major mosquito-borne disease in the United States and poses a significant public health concern. Environmental factors such as temperature, precipitation, and humidity influence mosquito abundance and viral transmission. However, predicting when and where WNV activity is likely to increase remains challenging.
+
+Our project investigated whether historical weather conditions and mosquito surveillance data could be used to predict WNV activity in Chicago and characterize its spatial and temporal patterns.
+
+Our original goal was to develop a predictive model for WNV cases or incidence in the United States by integrating historical climate and mosquito surveillance data. However, following an assessment of data availability, we narrowed our focus to Chicago and selected the proportion of mosquito pools testing positive for WNV as our primary outcome.
+
+We successfully integrated historical weather forecast data and mosquito surveillance data from 2007 to 2025, creating an analytical dataset comprising 1,670 weekly observations across five geographic regions of Chicago. We also developed an interactive R Shiny dashboard designed to allow users to explore historical trends, visualize geographic variation, and examine predicted WNV activity. The intended audience includes public health professionals, epidemiologists, vector control programs, and the general public.
+
+Our project builds on previous efforts to predict mosquito-borne disease activity, including the 2023 CDC West Nile Virus Forecasting Challenge, which focused on predicting human WNV cases at the state level; weather-based models of WNV transmission among humans, birds, and mosquitoes in Colorado; and MosquitoZone, which provides geographically resolved forecasts of mosquito abundance. Our approach complements these efforts by focusing on localized mosquito infection activity and integrating historical climate and surveillance data into an interactive, accessible visualization and prediction tool.
+
+
 ## 2. Data 
 
 Mosquito data was collected from the [Chicago WNV Mosquito Surveillance Dataset](https://www.chicago.fyi/explore/wnv-mosquitoes), which contains mosquito surveillance data covering 2007 to the present, with approximately 45,000 observations. We utilized variables from the mosquito dataset on surveillance date (week, month, and year, from the months of May - October), as well as variables on testing from geographic location (categorized into five distinct regions in Chicago, grouped for geographic variation, with an approximately equal number of testing pools), and mosquito test results (positivity rate, number of positive tests, and total tests).
