@@ -14,8 +14,7 @@ editor: visual
 
 ## 1. Question and Context
 
-What question did you investigate? What were your original goals, and
-what did you accomplish? How does your project relate to previous work?
+What question did you investigate? What were your original goals, and what did you accomplish? How does your project relate to previous work?
 
 West Nile virus (WNV) is a major mosquito-borne disease in the United States and poses a significant public health concern. Environmental factors such as temperature, precipitation, and humidity influence mosquito abundance and viral transmission. However, predicting when and where WNV activity is likely to increase remains challenging.
 
@@ -27,10 +26,9 @@ We successfully integrated historical weather forecast data and mosquito surveil
 
 Our project builds on previous efforts to predict mosquito-borne disease activity, including the 2023 CDC West Nile Virus Forecasting Challenge, which focused on predicting human WNV cases at the state level; weather-based models of WNV transmission among humans, birds, and mosquitoes in Colorado; and MosquitoZone, which provides geographically resolved forecasts of mosquito abundance. Our approach complements these efforts by focusing on localized mosquito infection activity and integrating historical climate and surveillance data into an interactive, accessible visualization and prediction tool.
 
+## 2. Data
 
-## 2. Data 
-
-Mosquito data was collected from the [Chicago WNV Mosquito Surveillance Dataset](https://www.chicago.fyi/explore/wnv-mosquitoes), which contains mosquito surveillance data covering 2007 to the present, with approximately 45,000 observations. We utilized variables from the mosquito dataset on surveillance date (week, month, and year, from the months of May - October), as well as variables on testing from geographic location (categorized into five distinct regions in Chicago, grouped for geographic variation, with an approximately equal number of testing pools), and mosquito test results (positivity rate, number of positive tests, and total tests).
+Mosquito data was collected from the [Chicago WNV Mosquito Surveillance Dataset](https://data.cityofchicago.org/d/jqe8-8r6s), which contains mosquito surveillance data covering 2007 to the present, with approximately 45,000 observations. We utilized variables from the mosquito dataset on surveillance date (week, month, and year, from the months of May - October), as well as variables on testing from geographic location (categorized into five distinct regions in Chicago, grouped for geographic variation, with an approximately equal number of testing pools), and mosquito test results (positivity rate, number of positive tests, and total tests).
 
 Forecast data was taken from the [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api), where we utilized variables on daily temperature, precipitation/ rainfall, humidity, isolated to the specific latitude and longitudes for our designated five neighborhoods.
 
@@ -38,25 +36,21 @@ Using these data sources, we merged our mosquito data with the weather forecast 
 
 Limitations of our data included -
 
-## 3. Methods and Integration 
+## 3. Methods and Integration
 
-Which programming paradigms did you use, why were they appropriate,
-and how did the components work together?
+Which programming paradigms did you use, why were they appropriate, and how did the components work together?
 
 ## 4. Product and Results
 
-What does the product do? What are the main findings or capabilities?
-Include the deployed product link and clear figures or examples.
+What does the product do? What are the main findings or capabilities? Include the deployed product link and clear figures or examples.
 
-## 5. Verification 
+## 5. Verification
 
-How did you check that the code and product work as intended? For a machine
-learning component, explain how you evaluated performance.
-
+How did you check that the code and product work as intended? For a machine learning component, explain how you evaluated performance.
 
 We used several approaches to verify the accuracy of our data processing workflow and the functionality of the interactive dashboard.
 
-**Data verification:** 
+**Data verification:**
 
 **Application testing:** The GitHub repository was cloned, and the R Shiny application was run locally to assess its functionality. Interactive features, including geographic selection and checkbox inputs, were tested to determine whether the application responded appropriately to changes in user selections. Feedback was provided on the geographic filtering options, particularly the relationship between regional and neighborhood selections, to improve usability and the consistency of displayed information.
 
@@ -64,10 +58,9 @@ We used several approaches to verify the accuracy of our data processing workflo
 
 **Model performance:** (To be added later)
 
-## 6. Challenges and Limitations 
+## 6. Challenges and Limitations
 
-What technical challenges arose, how did you address them, and
-what remains incomplete or uncertain?
+What technical challenges arose, how did you address them, and what remains incomplete or uncertain?
 
 One of the initial challenges was identifying compatible data sources with sufficient geographic and temporal overlap. Although our original objective was to predict human WNV cases, limitations in data availability and level of geographic detail led us to focus on mosquito-pool positivity in Chicago.
 
@@ -86,7 +79,6 @@ Several limitations remain:
 
 Future work could incorporate these additional environmental and ecological predictors, and integrate human surveillance data to better characterize the relationship between mosquito infection activity and human disease risk.
 
-## 7. Contribution and Lessons Learned 
+## 7. Contribution and Lessons Learned
 
-What did each team member contribute, and what would
-you change or extend with more time?
+What did each team member contribute, and what would you change or extend with more time?
