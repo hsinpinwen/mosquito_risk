@@ -1,0 +1,11 @@
+name: mosquito_risk
+title:
+username: hsinpinwen
+account: hsinpinwen
+server: shinyapps.io
+hostUrl: https://api.shinyapps.io/v1
+appId: 18649088
+appGuid:
+bundleId: 12951833
+url: https://hsinpinwen.shinyapps.io/mosquito_risk/
+version: 1

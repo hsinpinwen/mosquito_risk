@@ -1,10 +1,10 @@
 ---
 title: "Project_WriteUp"
 subtitle: "Write-Up - Predicting West Nile Virus Activity Using Climate Data: An Interactive R Shiny Dashboard"
-format: 
-  pdf: 
-   documentclass: article
-    geometry: margin=1in
+format:
+  pdf:
+    documentclass: article
+    geometry: "margin=1in"
     fontsize: 11pt
     colorlinks: true
     toc: false
