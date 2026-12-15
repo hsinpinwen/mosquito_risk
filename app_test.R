@@ -1,6 +1,7 @@
 library(shiny)
 library(bslib)
 library(leaflet)
+library(leaflet.extras)
 library(ggplot2)
 library(dplyr)
 library(sf)
@@ -107,7 +108,95 @@ ui <- navbarPage(
         background: #f8d7da;
         border: 1px solid #f5c6cb;
       }
+      
+      .predictor-card {
+  margin-bottom: 1rem;
+  border: 1px solid #d9e0e7;
+}
+
+.predictor-spatial .card-header {
+  background-color: #e7f0fa;
+  color: #315a7d;
+}
+
+.predictor-history .card-header {
+  background-color: #e8f3ed;
+  color: #286044;
+}
+
+.predictor-weather .card-header {
+  background-color: #fff1d6;
+  color: #73551c;
+}
+
+/* Add space above content in the About subtabs */
+.tab-content {
+  padding-top: 1rem;
+}
+
+/* Section headings slide */
+.tab-pane h2,
+.tab-pane h3 {
+  font-size: 1.5rem;
+}
+
+/* About subtab styling */
+#about_tabs .nav-link.active {
+  background-color: #6F9FCB;
+  border-color: #6F9FCB;
+  color: #1f2933;
+}
+
+#about_tabs .nav-link:hover {
+  border-color: #6F9FCB;
+}
+
+/* About subtab labels */
+#about_tabs .nav-link {
+  color: #4776A8;
+}
+
+#about_tabs .nav-link.active {
+  color: #315A7D;
+}
+
+/* Data-source links inside the About tabset */
+#about_tabs .tab-pane a {
+  color: #315A7D;
+}
+
+#about_tabs .tab-pane a:hover {
+  color: #244563;
+}
+
+/* Top navigation header */
+.navbar {
+  background-color: #8FB8DE !important;
+}
+
+.navbar .navbar-brand,
+.navbar .nav-link {
+  color: #244563 !important;
+}
+
+.navbar .nav-link:hover,
+.navbar .nav-link.active {
+  color: #16324F !important;
+}
+
+/* Darker text in the top navigation header */
+.navbar .navbar-brand,
+.navbar .navbar-nav .nav-link {
+  color: #244563 !important;
+  opacity: 1 !important;
+}
+
+.navbar .navbar-nav .nav-link:hover,
+.navbar .navbar-nav .nav-link.active {
+  color: #16324F !important;
+}
     "))
+    
   ),
   
   tabPanel(
@@ -237,6 +326,193 @@ ui <- navbarPage(
         tableOutput("history_table")
       )
     )
+  ),
+  
+  tabPanel(
+    "Project Info",
+    tabsetPanel(
+      tabPanel(
+        "About the Dashboard",
+        fluidPage(
+          p(
+            "This dashboard explores historical West Nile virus (WNV) mosquito ",
+            "surveillance and weather data in Chicago, and provides model-based ",
+            "estimates of elevated mosquito-pool positivity."
+          ),
+          
+          h3("How to use the dashboard"),
+          tags$ul(
+            tags$li(
+              tags$strong("Map: "),
+              "Filter by region, select a community area to zoom in, and use ",
+              "the Prediction section to estimate elevated positivity for a ",
+              "selected region and date."
+            ),
+            tags$li(
+              tags$strong("Annual Trends: "),
+              "Choose a variable to explore its annual trend."
+            ),
+            tags$li(
+              tags$strong("Historical Data: "),
+              "Select a community area and year to explore weekly data for its ",
+              "assigned region. Community areas in the same region share the ",
+              "same historical values."
+            )
+          ),
+          
+          h3("Data and geographic areas"),
+          p(
+            "The analysis combines Chicago mosquito surveillance data with ",
+            "weather data summarized by week. Community areas are grouped into ",
+            "five broader regions because neighborhood-level weekly surveillance ",
+            "data are limited."
+          ),
+          p(
+            "The historical data cover 2007–2025. Surveillance is seasonal, ",
+            "so data and model predictions are not available for every date."
+          ),
+          
+          h3("Data sources"),
+          tags$ul(
+            tags$li(
+              tags$a(
+                "Chicago West Nile Virus mosquito surveillance data",
+                href = "https://data.cityofchicago.org/d/jqe8-8r6s",
+                target = "_blank"
+              )
+            ),
+            tags$li(
+              tags$a(
+                "Open-Meteo Historical Weather API",
+                href = "https://open-meteo.com/en/docs/historical-weather-api",
+                target = "_blank"
+              )
+            ),
+            tags$li(
+              tags$a(
+                "Chicago community-area boundaries",
+                href = paste0(
+                  "https://data.cityofchicago.org/",
+                  "Facilities-Geographic-Boundaries/",
+                  "Boundaries-Community-Areas-Map/cauq-8yn6"
+                ),
+                target = "_blank"
+              )
+            )
+          )
+        )
+      ),
+      
+      tabPanel(
+        "Forecast Model",
+        fluidPage(
+          h2("Understanding the Model"),
+          p(
+            "Our logistic regression model estimates the probability of elevated ",
+            "WNV positivity among mosquito pools in a given region and week. ",
+            "Predictors account for spatial differences, seasonal trends, recent ",
+            "weather conditions, and historical WNV activity."
+          ),
+          
+          layout_columns(
+            col_widths = c(6, 6),
+            
+            # Left column: two separate cards
+            div(
+              card(
+                class = "predictor-card predictor-spatial",
+                card_header("Spatial and Seasonal Predictors"),
+                card_body(
+                  p(
+                    tags$strong("Geographic Region (region)"),
+                    " Chicago's community areas were grouped into five regions ",
+                    "to capture spatial differences in environmental conditions, ",
+                    "mosquito habitats, and WNV activity."
+                  ),
+                  p(
+                    tags$strong("Week of Year (week_of_year)"),
+                    " The calendar week number accounts for the seasonal nature ",
+                    "of WNV transmission."
+                  ),
+                  p(
+                    tags$strong("Squared Week of Year (week_of_year²)"),
+                    " This term captures nonlinear seasonal trends, such as a ",
+                    "gradual increase, peak, and decline in WNV activity."
+                  )
+                )
+              ),
+              
+              card(
+                class = "predictor-card predictor-history",
+                card_header("Historical Surveillance Predictor"),
+                card_body(
+                  p(
+                    tags$strong(
+                      "Previous Season Positivity (prev_season_positivity)"
+                    ),
+                    " The proportion of mosquito pools testing positive in the ",
+                    "same region during the previous surveillance season. This ",
+                    "captures persistent regional differences without using ",
+                    "current-season outcomes."
+                  )
+                )
+              )
+            ),
+            
+            # Right column: weather card
+            card(
+              class = "predictor-card predictor-weather",
+              card_header("Weather Predictors"),
+              card_body(
+                p(
+                  "Daily weather data from Open-Meteo were aggregated into ",
+                  "weekly regional measurements. Lagged predictors represent ",
+                  "weather from prior weeks."
+                ),
+                p(
+                  tags$strong("Precipitation — One-Week Lag (precip_lag1)"),
+                  " Previous week's total precipitation, which may influence ",
+                  "standing water and mosquito breeding habitats."
+                ),
+                p(
+                  tags$strong("Precipitation — Two-Week Lag (precip_lag2)"),
+                  " Precipitation from two weeks earlier, representing possible ",
+                  "longer-term effects on mosquito development."
+                ),
+                p(
+                  tags$strong("Relative Humidity — One-Week Lag (humidity_lag1)"),
+                  " Previous week's average relative humidity, which can affect ",
+                  "mosquito survival and activity."
+                ),
+                p(
+                  tags$strong("Temperature — One-Week Lag (temp_lag1)"),
+                  " Previous week's average temperature, which can affect ",
+                  "mosquito development, feeding, and viral replication."
+                )
+              )
+            )
+          ),
+          
+          h3("Interpreting the Forecast"),
+          tags$ul(
+            tags$li(
+              tags$strong("Elevated positivity: "),
+              "At least 15% of tested mosquito pools are WNV-positive."
+            ),
+            tags$li(
+              tags$strong("Elevated classification: "),
+              "The model's predicted probability of elevated positivity is ",
+              "at least 40%."
+            )
+          ),
+          p(
+            "These thresholds are specific to this project and are not official ",
+            "public health alert thresholds. Predictions describe mosquito-pool ",
+            "positivity, not individual human infection risk."
+          )
+        )
+      )
+    )
   )
 )
 
@@ -277,6 +553,7 @@ server <- function(input, output, session) {
     
     map <- leaflet(areas) |>
       addProviderTiles("OpenStreetMap") |>
+      leaflet.extras::addResetMapButton() |>
       addPolygons(
         fillColor = ~unname(region_colors[region]),
         fillOpacity = 0.75,
