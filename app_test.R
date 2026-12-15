@@ -681,7 +681,7 @@ server <- function(input, output, session) {
       ),
       p(
         paste0(
-          "Probability: ",
+          "Elevated mosquito positivity: ",
           scales::percent(
             result$predicted_probability[1],
             accuracy = 0.1
