@@ -1,0 +1,42 @@
+## Understanding the Forecast Model
+
+Our logistic regression model estimates the probability of elevated West Nile virus (WNV) positivity among mosquito pools in a given region and week. Predictors account for spatial differences, seasonal trends, recent weather conditions, and historical WNV activity.
+
+### Spatial and Seasonal Predictors
+
+**Geographic Region (`region`)**  
+Chicago's community areas were grouped into five geographical regions to capture spatial differences in environmental conditions, mosquito habitats, and WNV activity.
+
+**Week of Year (`week_of_year`)**  
+Each observation was assigned its calendar week number to account for the seasonal nature of WNV transmission.
+
+**Squared Week of Year (`week_of_year²`)**  
+Week of year was squared to capture nonlinear seasonal trends, allowing for a gradual increase, peak, and decline in WNV activity throughout the mosquito season.
+
+### Weather Predictors
+
+Daily weather data were obtained from Open-Meteo and aggregated into weekly regional measurements. Lagged predictors account for the delayed effects of weather on mosquito development and virus transmission.
+
+**Precipitation — One-Week Lag (`precip_lag1`)**  
+Total precipitation during the previous week. Rainfall influences the availability of standing water and mosquito breeding habitats.
+
+**Precipitation — Two-Week Lag (`precip_lag2`)**  
+Total precipitation from two weeks prior. This captures longer-term effects of rainfall on mosquito development and subsequent WNV activity.
+
+**Relative Humidity — One-Week Lag (`humidity_lag1`)**  
+Average relative humidity during the previous week. Humidity influences mosquito survival and activity.
+
+**Temperature — One-Week Lag (`temp_lag1`)**  
+Average temperature during the previous week. Temperature influences mosquito development, feeding behavior, and viral replication.
+
+### Historical Surveillance Predictor
+
+**Previous Season Positivity (`prev_season_positivity`)**  
+The proportion of mosquito pools testing positive for WNV in the same region during the previous surveillance season. This captures persistent geographical differences in WNV activity while avoiding the use of current-season outcomes.
+
+### Interpreting the Forecast
+
+- **Elevated positivity:** At least 15% of tested mosquito pools are WNV-positive.
+- **Elevated risk classification:** Predicted probability of elevated positivity is at least 40%.
+
+These thresholds are specific to this project and do not represent official public health alert thresholds. Predictions reflect mosquito pool positivity, not individual human infection risk.
