@@ -214,3 +214,259 @@ saveRDS(
   "model_work/models/logit_elevated_15_bundle.rds"
 )
 
+#############################################################################
+
+# install.packages(c("gt", "broom"))
+
+library(gt)
+library(broom)
+library(dplyr)
+
+regression_results <- tidy(logit_final) %>%
+  filter(term != "(Intercept)") %>%
+  mutate(
+    odds_ratio = exp(estimate),
+    lower_ci = exp(estimate - 1.96 * std.error),
+    upper_ci = exp(estimate + 1.96 * std.error),
+
+    significance = case_when(
+      p.value < 0.001 ~ "***",
+      p.value < 0.01  ~ "**",
+      p.value < 0.05  ~ "*",
+      TRUE ~ ""
+    ),
+
+    predictor = recode(
+      term,
+      "week_of_year" = "Week of Year",
+      "I(week_of_year^2)" = "Week of Year (Squared)",
+      "precip_lag1" = "Precipitation (1-week lag)",
+      "precip_lag2" = "Precipitation (2-week lag)",
+      "humidity_lag1" = "Humidity (1-week lag)",
+      "temp_lag1" = "Temperature (1-week lag)",
+      "prev_season_positivity" = "Previous Season Positivity"
+    ),
+
+    predictor = sub("^region", "Region: ", predictor),
+
+    confidence_interval = sprintf(
+      "%.2f – %.2f", lower_ci, upper_ci
+    ),
+
+    p_formatted = ifelse(
+      p.value < 0.001,
+      "<0.001",
+      sprintf("%.3f", p.value)
+    )
+  )
+
+regression_table <- regression_results %>%
+  select(
+    predictor,
+    odds_ratio,
+    confidence_interval,
+    p_formatted,
+    significance,
+    p.value
+  ) %>%
+  gt() %>%
+  tab_header(
+    title = md("**Logistic Regression Results**"),
+    subtitle = "Predictors of Elevated West Nile Virus Positivity"
+  ) %>%
+  cols_label(
+    predictor = "Predictor",
+    odds_ratio = "Odds Ratio",
+    confidence_interval = "95% CI",
+    p_formatted = "P-value",
+    significance = "Significance"
+  ) %>%
+  fmt_number(
+    columns = odds_ratio,
+    decimals = 2
+  ) %>%
+  tab_style(
+    style = list(
+      cell_fill(color = "#E4EFE7"),
+      cell_text(weight = "bold")
+    ),
+    locations = cells_body(
+      rows = p.value < 0.05
+    )
+  ) %>%
+  cols_hide(columns = p.value) %>%
+  tab_source_note(
+    source_note = "* p < 0.05; ** p < 0.01; *** p < 0.001"
+  ) %>%
+  tab_options(
+    table.font.names = "Arial",
+    table.font.size = px(14),
+    data_row.padding = px(8),
+    heading.background.color = "#F2F4F6",
+    column_labels.font.weight = "bold"
+  )
+
+regression_table
+
+
+#########################################
+
+library(dplyr)
+library(lubridate)
+
+train_final <- model_data %>%
+  filter(year(week_start) < 2025)
+
+test_final <- model_data %>%
+  filter(year(week_start) == 2025)
+
+logit_validation <- glm(
+  elevated ~
+    region +
+    week_of_year +
+    I(week_of_year^2) +
+    precip_lag1 +
+    precip_lag2 +
+    humidity_lag1 +
+    temp_lag1 +
+    prev_season_positivity,
+  data = train_final,
+  family = binomial()
+)
+
+summary(logit_validation)
+
+test_final <- test_final %>%
+  mutate(
+    predicted_prob = predict(
+      logit_validation,
+      newdata = test_final,
+      type = "response"
+    ),
+    predicted_class = ifelse(
+      predicted_prob >= 0.40, 1, 0
+    )
+  )
+
+conf_matrix <- table(
+  Actual = factor(
+    test_final$elevated,
+    levels = c(0, 1),
+    labels = c("Not Elevated", "Elevated")
+  ),
+  Predicted = factor(
+    test_final$predicted_class,
+    levels = c(0, 1),
+    labels = c("Not Elevated", "Elevated")
+  )
+)
+
+conf_matrix
+
+
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+conf_matrix_2025 <- table(
+  Actual = factor(
+    test_final$elevated,
+    levels = c(0, 1),
+    labels = c("Not Elevated", "Elevated")
+  ),
+  Predicted = factor(
+    test_final$predicted_class,
+    levels = c(0, 1),
+    labels = c("Not Elevated", "Elevated")
+  )
+)
+
+conf_df_2025 <- as.data.frame(conf_matrix_2025) %>%
+  group_by(Actual) %>%
+  mutate(
+    proportion = Freq / sum(Freq)
+  ) %>%
+  ungroup() %>%
+  mutate(
+    Outcome = case_when(
+      Actual == "Not Elevated" & Predicted == "Not Elevated" ~ "True Negative",
+      Actual == "Not Elevated" & Predicted == "Elevated" ~ "False Positive",
+      Actual == "Elevated" & Predicted == "Not Elevated" ~ "False Negative",
+      Actual == "Elevated" & Predicted == "Elevated" ~ "True Positive"
+    ),
+    label = paste0(
+  Outcome, "\n",
+  percent(proportion, accuracy = 0.1)
+)
+  )
+
+confusion_plot_2025 <- ggplot(
+  conf_df_2025,
+  aes(x = Predicted, y = Actual, fill = proportion)
+) +
+  geom_tile(color = "white", linewidth = 2) +
+  geom_text(
+    aes(
+      label = label,
+      color = proportion > 0.6
+    ),
+    size = 4.5,
+    lineheight = 1.1
+  ) +
+  scale_color_manual(
+    values = c("FALSE" = "#203040", "TRUE" = "white")
+  ) +
+  scale_fill_gradient(
+    low = "#F0F5F9",
+    high = "#245A81",
+    limits = c(0, 1)
+  ) +
+  scale_y_discrete(limits = rev) +
+  coord_equal() +
+  labs(
+    title = "Logistic Regression: 2025 Validation",
+    subtitle = paste(
+      "Trained on pre-2025 data",
+      "Outcome threshold: 15% | Decision threshold: 40%",
+      sep = "\n"
+    ),
+    x = "Predicted Classification",
+    y = "Observed Classification",
+    caption = "Percentages calculated within observed outcome categories."
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    panel.grid = element_blank(),
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 17),
+    plot.subtitle = element_text(color = "gray40"),
+    axis.title = element_text(face = "bold"),
+    plot.caption = element_text(color = "gray40", size = 10)
+  )
+
+confusion_plot_2025
+
+ggsave(
+  filename = "confusion_matrix_2025.png",
+  plot = confusion_plot_2025,
+  width = 7,
+  height = 6,
+  units = "in",
+  dpi = 300,
+  bg = "white"
+)
+
+# install.packages("pROC")
+
+library(pROC)
+
+roc_2025 <- roc(
+  response = test_final$elevated,
+  predictor = test_final$predicted_prob,
+  levels = c(0, 1),
+  direction = "<"
+)
+
+auc_2025 <- auc(roc_2025)
+
+auc_2025
