@@ -1,10 +1,10 @@
 ---
 title: "Project_WriteUp"
 subtitle: "Write-Up - Predicting West Nile Virus Activity Using Climate Data: An Interactive R Shiny Dashboard"
-format: 
-  pdf: 
-   documentclass: article
-    geometry: margin=1in
+format:
+  pdf:
+    documentclass: article
+    geometry: "margin=1in"
     fontsize: 11pt
     colorlinks: true
     toc: false
@@ -34,15 +34,27 @@ Forecast data was taken from the [Open-Meteo Historical Weather API](https://ope
 
 Using these data sources, we merged our mosquito data with the weather forecast data for a full dataset of weather measurements and mosquito test information by region and date (in day/month/year). In exploratory data analysis, we -
 
-Limitations of our data included -
+We had some limitations in our data. For example, we only had data on WNV positivity rates in mosquitos, not human incidence - so we focused on predicting WNV in mosquitos instead. We also had relatively small sample sizes across each region per year, and our weather data was limited as it is not an average of the the whole region but rather data from a specific location within that region.
 
 ## 3. Methods and Integration
 
 Which programming paradigms did you use, why were they appropriate, and how did the components work together?
 
+We used functional programming for data analysis and cleaning, and for API calls for our datasets. We used machine learning in order to create our predictive models for mosquito positivity based on our weather forecast data. For example, we evaluated random forests, used elastic net logistic regression and standard logistic regression. The components worked together to extract, clean, and form exploratory analyses of our data, and then to form our models based on these initial steps.
+
 ## 4. Product and Results
 
 What does the product do? What are the main findings or capabilities? Include the deployed product link and clear figures or examples.
+
+Our final product is a Shiny dashboard, "West Nile Risk in Chicago Neighborhoods": <https://hsinpinwen.shinyapps.io/mosquito_risk/>
+
+We formed a map of predicted WNV risk across five Chicago neighborhoods that the user can select for their desired region and date for prediction. The map would then return the probability of WNV positivity and class of risk (low, elevated), on that date. These predictions run after the years of 2020 onward, in summer months of May through September.
+
+Additionally, our dashboard includes our exploratory analyses in an interactive graphic showing annual trends over time - for example, you can view changes in total tests by year, positivity rate, and temperature, in Chicago. These were models we created as we formulated our final model and helped to design the product.
+
+Our dashboard includes information on historical data by region. This tab displays weekly data by region and can also be isolated to a specific neighborhood, year, and variable (total tests, positivity rate, temperature, etc.)
+
+For more information on how to use the dashboard, you can examine the "Project Info" tab on the far left.
 
 ## 5. Verification
 
@@ -80,5 +92,6 @@ Several limitations remain:
 Future work could incorporate these additional environmental and ecological predictors, and integrate human surveillance data to better characterize the relationship between mosquito infection activity and human disease risk.
 
 ## 7. Contribution and Lessons Learned
-
 What did each team member contribute, and what would you change or extend with more time?
+
+Julia and Yaa worked on the presentation slides and background, Kathleen and Sophie worked on the EDA and model fitting, Hsinpin worked on the creating and implementing the dashboard. With more time, we would want to improve the prediction model to be able to account for forecasting the next season instead of the current one, as well as being able to continuously update climate data as time goes on to extend predictions outside of summer months. 

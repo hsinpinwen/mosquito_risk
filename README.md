@@ -6,6 +6,8 @@ Our project aims to develop an interactive R Shiny dashboard that uses historica
 
 We are integrating mosquito surveillance records with historical climate measurements to investigate how temperature, precipitation, and humidity relate to WNV positivity.
 
+Published dashboard can be found following this [link](https://hsinpinwen.shinyapps.io/mosquito_risk/)
+
 ## Data Sources
 
 **1. Chicago West Nile Virus Mosquito Surveillance Data**
