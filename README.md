@@ -1,301 +1,215 @@
-# West Nile Virus Prediction Project
+# Predicting West Nile Virus Activity in Chicago
 
-## Project Overview
+This project combines historical mosquito surveillance and weather data to predict elevated West Nile virus (WNV) positivity among tested mosquito pools in Chicago. Our analysis is presented through an interactive R Shiny dashboard that allows users to explore historical trends and generate model-based predictions for selected geographic regions and dates.
 
-Our project aims to develop an interactive R Shiny dashboard that uses historical weather and mosquito surveillance data to predict West Nile virus (WNV) activity in Chicago.
+**Published dashboard:** https://hsinpinwen.shinyapps.io/mosquito_risk/
 
-We are integrating mosquito surveillance records with historical climate measurements to investigate how temperature, precipitation, and humidity relate to WNV positivity.
-
-Published dashboard can be found following this [link](https://hsinpinwen.shinyapps.io/mosquito_risk/)
+The model predicts the probability that at least 15% of tested mosquito pools in a given region-week are WNV-positive. These predictions do not directly represent human WNV infection risk.
 
 ## Data Sources
 
-**1. Chicago West Nile Virus Mosquito Surveillance Data**
+### 1. Chicago WNV Mosquito Surveillance Data
 
 Source: [Chicago Data Portal](https://data.cityofchicago.org/Health-Human-Services/West-Nile-Virus-WNV-Mosquito-Test-Results/jqe8-8r6s)
 
-- Contains mosquito test results, species, surveillance dates, trap locations, and geographic identifiers.
-- Available from 2007 onward, including observations through 2026.
-- Used to calculate the number of positive mosquito pools and total tested pools.
+The dataset contains mosquito test results, surveillance dates, geographic identifiers, and trap locations from 2007 onward.
 
-**2. Open-Meteo Historical Weather API**
+We used these observations to calculate weekly mosquito-pool positivity across five geographic regions of Chicago.
+
+### 2. Open-Meteo Historical Weather API
 
 Source: [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api)
 
-- Retrieved daily historical weather data for 2007–2025.
-- Variables include mean, maximum, and minimum temperature, precipitation, rainfall, and relative humidity.
-- Weather measurements were obtained for five geographic locations within Chicago.
+Historical daily weather measurements were retrieved for representative coordinates within each of the five geographic regions.
 
-## Data Processing Workflow
+Variables include temperature, precipitation, and relative humidity.
 
-### 1. Geographic Grouping
+The current analytical dataset includes weather and mosquito surveillance observations from 2007 through 2025.
 
-We grouped Chicago community areas into five broader geographic regions:
+## Project Structure
 
-- North & Lakeshore
-- Northwest
-- West & Central
-- Southwest
-- South & Southeast
+The main project files are organized as follows:
 
-A lookup table (`region_lookup`) assigns each community area to its corresponding region.
+| File or Directory | Description |
+|---|---|
+| `run_all.R` | Runs the complete data-processing workflow |
+| `scripts/mosquito_csv_EDA.R` | Cleans and aggregates mosquito surveillance data |
+| `scripts/Weather_API.R` | Retrieves and aggregates historical weather data |
+| `scripts/merge_data.R` | Merges mosquito surveillance and weather datasets |
+| `scripts/merged.EDA.R` | Generates exploratory analyses and graphics |
+| `scripts/community_setup.R` | Prepares geographic data for the dashboard |
+| `scripts/predict_wnv_week.R` | Generates model predictions for selected regions and weeks |
+| `data/raw/` | Original mosquito surveillance data |
+| `data/processed/` | Cleaned and merged datasets |
+| `model_work/` | Predictive modeling files and saved models |
+| `app.R` | R Shiny dashboard application |
 
-Using the Chicago mosquito surveillance dataset, we identified unique mosquito traps within each region and calculated the median latitude and longitude of their locations.
+## Requirements
 
-These coordinates were used to request regional weather measurements from Open-Meteo.
+This project was developed using R.
 
-### 2. Weather Data Collection and Aggregation
+RStudio or Positron can be used to execute the scripts and launch the Shiny application.
 
-Historical daily weather measurements were retrieved for the five representative regional coordinates using the Open-Meteo API and the `httr2` package.
+### Required Packages
 
-The individual API responses were combined into one table using `purrr::map2_dfr()`, with a region identifier attached to each observation.
+Install the necessary packages in R:
 
-Daily observations were then aggregated into weekly summaries containing:
+```r
+install.packages(c(
+  "dplyr",
+  "readr",
+  "tibble",
+  "tidyr",
+  "lubridate",
+  "purrr",
+  "httr2",
+  "ggplot2",
+  "stringr",
+  "sf",
+  "shiny",
+  "bslib",
+  "leaflet",
+  "leaflet.extras",
+  "plotly",
+  "scales",
+  "rsconnect"
+))
+```
 
-- Average temperature
-- Total precipitation
-- Average relative humidity
+Additional packages may be required to rerun exploratory model comparisons.
 
-Weeks were defined as beginning on Sunday to align with the Chicago mosquito surveillance data. Only complete seven-day weather weeks were retained.
+## Running the Project
 
-### 3. Mosquito Surveillance Data Processing
+### Step 1: Clone the Repository
 
-The mosquito surveillance data were cleaned and assigned to the five geographic regions using `region_lookup`.
+Clone the repository from GitHub:
 
-Records without valid positive or negative test results, or without an assigned region, were excluded.
+```bash
+git clone https://github.com/hsinpinwen/mosquito_risk.git
+```
 
-The remaining observations were aggregated by region and surveillance week to calculate:
+Open the project folder in RStudio or Positron.
 
-- Total number of tested mosquito pools
-- Number of WNV-positive pools
-- Proportion of tested pools that were positive
+Make sure the working directory is set to the repository's root directory:
 
-### 4. Data Integration
+```r
+getwd()
+```
 
-The processed mosquito surveillance and weather datasets were merged using two variables:
+### Step 2: Run the Data Processing Pipeline
 
-- `region`
-- `week_start`
+The complete data-processing workflow can be executed using:
 
-A left join was performed to retain surveillance observations within the available weather-data period.
+```r
+source("run_all.R")
+```
 
-## Current Results
+This script executes the following processing scripts in order:
 
-As of November 30, 2026, we have successfully completed the initial data integration.
+1. `scripts/mosquito_csv_EDA.R`
+2. `scripts/Weather_API.R`
+3. `scripts/merge_data.R`
 
-| Dataset | Observations | Description |
-|---|---:|---|
-| `weather_weekly` | 260 | Five regions × 52 complete weeks in 2023 |
-| `mosquito_weekly` | 85 | Five regions × 17 surveillance weeks in 2023 |
-| `merged_2023` | 85 | Successful initial merge with no missing values |
-| `mosquito_weekly_full` | 1,760 | Regional weekly mosquito surveillance, 2007–2026 |
-| `merged_full` | 1,670 | Regional weekly mosquito and weather data, 2007–2025 |
+These scripts clean the mosquito surveillance data, retrieve and aggregate historical weather information, and merge the datasets by geographic region and surveillance week.
 
-The final historical merged dataset contains nine variables and no missing values.
+The main processed dataset is saved as:
 
-## Current Limitations
+```text
+data/processed/merged_full.rds
+```
 
-- The merged dataset contains weather measurements from the same week as the mosquito surveillance outcomes. Lagged weather predictors have not yet been created.
-- Regional weather measurements represent a selected location within each region, not a geographic average across the entire region.
-- Mosquito testing frequency varies by region and year.
-- The current outcome describes WNV positivity among tested mosquito pools, not human infection incidence.
+**Note:** Running the weather processing script requires an internet connection because it retrieves data from the Open-Meteo API.
 
-## Next Steps
+### Step 3: Inspect the Processed Dataset
 
-1. Create lagged weather predictors to support forecasting.
-2. Explore seasonal trends and relationships between weather variables and WNV positivity.
-3. Develop and evaluate baseline predictive models.
-4. Compare alternative machine learning approaches if feasible.
-5. Integrate the cleaned data and fitted models into an interactive R Shiny dashboard.
+The final merged dataset can be loaded using:
 
-## Programming Tools
+```r
+merged_full <- readRDS("data/processed/merged_full.rds")
 
-- **R:** Data acquisition, processing, analysis, and modeling
-- **httr2:** Historical weather API requests
-- **dplyr:** Data cleaning, aggregation, and merging
-- **purrr:** Functional programming and processing multiple API responses
-- **lubridate:** Date manipulation and weekly aggregation
-- **Shiny:** Planned dashboard development
-- **Git/GitHub:** Version control and team collaboration
+View(merged_full)
+dim(merged_full)
+colSums(is.na(merged_full))
+```
 
-## Reproducibility
+The analytical dataset contains 1,670 region-week observations across five geographic regions of Chicago, covering 2007–2025.
 
-The data processing scripts are maintained in the shared GitHub repository.
+### Step 4: Run Exploratory Analysis (Optional)
 
-The workflow consists of preparing the mosquito surveillance data and geographic assignments, retrieving regional weather data, aggregating both datasets to the weekly level, and merging them using common region and date identifiers.
+To regenerate the exploratory analysis separately, run:
 
-Scripts and project documentation will continue to be updated as the forecasting model and dashboard are developed.
+```r
+source("scripts/merged.EDA.R")
+```
 
-# Development Log — November 30, 2026
+The resulting graphics are saved in the project's EDA figures directory.
 
-1. Geographic Grouping
+### Step 5: Launch the Shiny Dashboard
 
-Initially considered predicting WNV positivity by individual Chicago community area. However, exploratory analysis showed substantial differences in mosquito surveillance coverage:
+From the repository's root directory, run:
 
-64 community areas represented in the dataset.
+```r
+shiny::runApp(".")
+```
 
-Median of approximately 30 tested mosquito pools per community area per year.
+The dashboard will open locally.
 
-Many community areas had very few tests per week.
+Alternatively, access the published application:
 
-County-level grouping would be too broad, since Chicago is primarily within Cook County.
+https://hsinpinwen.shinyapps.io/mosquito_risk/
 
-Decision: Group community areas into five broader geographic regions to increase weekly sample sizes while preserving geographic variation:
+## Dashboard Features
 
-North & Lakeshore
+The Shiny application contains three primary components.
 
-Northwest
+### 1. Geographic Predictions
 
-West & Central
+Users can select a geographic region of Chicago and a date to generate a predicted probability of elevated WNV mosquito-pool positivity.
 
-Southwest
+The dashboard uses a fitted logistic regression model incorporating geographic region, seasonality, previous-week weather conditions, and previous-season surveillance activity.
 
-South & Southeast
+Predicted probabilities of at least 0.40 are classified as elevated.
 
-Created region_lookup to assign each community area to a region using left_join().
+### 2. Exploratory Data Analysis
 
-2. Selecting Weather Locations
+Interactive plots allow users to examine historical relationships between WNV positivity, mosquito testing, and environmental conditions.
 
-Confirmed that the Chicago mosquito dataset contains trap-level latitude and longitude coordinates.
+### 3. Historical Surveillance Data
 
-Joined trap locations with region_lookup.
+Users can explore historical mosquito surveillance and weather observations by geographic region, year, and variable.
 
-Identified unique traps within each region.
+## Predictive Model
 
-Calculated median latitude and longitude across distinct traps for each region.
+The final dashboard uses a logistic regression model trained on observations from 2008–2025.
 
-Stored the five representative coordinates in region_coordinates.
+The fitted model and supporting prediction inputs are stored in:
 
-These coordinates were used to retrieve region-specific weather data from Open-Meteo.
+```text
+model_work/models/logit_elevated_15_bundle.rds
+```
 
-3. Weather Data Collection
+The dashboard loads the saved model rather than retraining it every time a user generates a prediction.
 
-Used httr2 to retrieve daily weather observations for all five regional coordinates.
+The `run_all.R` script reproduces the processed analytical dataset but does not automatically refit the deployed logistic regression model.
 
-Variables included temperature, precipitation, rainfall, and relative humidity.
+### Forecasting Limitations
 
-Initially tested API retrieval using 2023 data.
+Predictions depend on the availability of historical weather and mosquito surveillance information.
 
-Used purrr::map2_dfr() to combine the five API responses into one data frame.
+When updated inputs are unavailable, the dashboard uses historical fallback values. Predictions extending beyond 2026 should therefore be interpreted as exploratory projections rather than reliable prospective forecasts.
 
-Compared regional weather measurements during June–September 2023.
+Additionally, the model predicts elevated positivity among tested mosquito pools, not human WNV infection incidence.
 
-Found generally small differences in temperature, but some variation in precipitation and humidity.
+## Troubleshooting
 
-Decision: Retain five weather locations for now and evaluate their predictive usefulness later.
+**File not found:** Confirm that the working directory is the repository's root directory and that the required data files are present.
 
-4. Weekly Data Aggregation
+**Missing package:** Install the package identified in the R error message.
 
-Weather data:
+**Weather API error:** Check your internet connection and the requested date range in `scripts/Weather_API.R`.
 
-Used lubridate::floor_date() to create Sunday-based weekly dates.
+**Shiny model-loading error:** Confirm that the saved model bundle exists in `model_work/models/`.
 
-Grouped by region and week_start.
+## Additional Documentation
 
-Calculated weekly average temperature, total precipitation, and average humidity.
-
-Retained complete seven-day weeks.
-
-Mosquito data:
-
-Assigned community areas to the five regions.
-
-Filtered to valid positive and negative WNV tests.
-
-Grouped by region and week_start.
-
-Calculated total_tests, positive_tests, and positivity_rate.
-
-5. Initial Merge (2023)
-
-Merged mosquito and weather data using left_join() on region and week_start.
-
-Results:
-
-260 weather region-week observations.
-
-85 mosquito region-week observations.
-
-Final merged dataset: 85 rows × 9 columns.
-
-No missing values.
-
-Confirmed that the two datasets could be successfully integrated.
-
-6. Full Historical Data Integration (2007–2025)
-
-Expanded the weather API request to cover January 1, 2007, through December 31, 2025.
-
-weather_weekly_full: 4,950 observations.
-
-mosquito_weekly_full: 1,760 observations covering 2007–2026.
-
-Restricted mosquito observations to the available weather period.
-
-Merged both datasets using region and week_start.
-
-Final merged_full dataset:
-
-Property
-
-Result
-
-Observations
-
-1,670
-
-Variables
-
-9
-
-Regions
-
-5
-
-Date range
-
-May 20, 2007 – September 28, 2025
-
-Missing values
-
-0
-
-The merged dataset contains mosquito testing outcomes and same-week regional weather measurements.
-
-7. Reproducibility and Repository Organization
-
-Organized project files into:
-
-scripts/: R scripts for data processing.
-
-data/raw/: Original downloaded data.
-
-data/processed/: Cleaned and aggregated datasets.
-
-Tested the workflow from a fresh R session to ensure that other team members can reproduce the results.
-
-Required execution order:
-
-scripts/mosquito_csv_EDA.R — Process mosquito data and define regions.
-
-scripts/Weather_API.R — Retrieve and aggregate weather data.
-
-scripts/merge_data.R — Merge the datasets.
-
-During testing, corrected file paths, added the missing lubridate dependency, and removed references to outdated 2023-only objects.
-
-Successfully reproduced the full merged dataset (1,670 rows × 9 columns).
-
-8. Next Steps
-
-Create lagged weather variables for forecasting.
-
-Explore relationships between weather conditions and WNV positivity.
-
-Fit and evaluate baseline prediction models.
-
-Compare machine learning approaches if time permits.
-
-Develop the interactive R Shiny dashboard.
-
-Current status: Data collection, geographic grouping, weekly aggregation, and historical merging are complete. Next phase: forecasting dataset preparation and modeling.
+For a detailed explanation of geographic aggregation, exploratory analysis, feature engineering, model evaluation, and limitations, see the final project writeup in `proposal_and_writeup/`.
