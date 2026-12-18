@@ -104,4 +104,5 @@ Future work could incorporate these additional environmental and ecological pred
 ## 7. Contribution and Lessons Learned
 What did each team member contribute, and what would you change or extend with more time?
 
-Julia and Yaa worked on the presentation slides and background, Kathleen and Sophie worked on the EDA and model fitting, Hsinpin worked on the creating and implementing the dashboard. With more time, we would want to improve the prediction model to be able to account for forecasting the next season instead of the current one, as well as being able to continuously update climate data as time goes on to extend predictions outside of summer months. 
+Julia and Yaa worked on the presentation slides, background and final project write up, Kathleen and Sophie worked on the EDA and model fitting, Hsinpin worked on the creating and implementing the dashboard. All team members ran the models and the Shiny application on their individual machines to verify successful execution, ensure reproducibility, and identify and troubleshoot potential errors.
+With more time, we would want to improve the prediction model to be able to account for forecasting the next season instead of the current one, as well as being able to continuously update climate data as time goes on to extend predictions outside of summer months. 
